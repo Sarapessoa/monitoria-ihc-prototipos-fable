@@ -1,0 +1,124 @@
+window.EVIDENCIAS = [
+  {
+    id: "rejeitar",
+    titulo: "Rejeitar uma recomendação",
+    prompt: "P1", tela: "dashboard", modelos: "M09 M17", problemas: ["E1-01"],
+    heuristica: "Controle e liberdade do usuário",
+    hax: "G17 · oferecer controles globais",
+    impacto: "Para a tarefa Decidir, B oferece à monitora uma forma explícita de recusar a sugestão.",
+    cenarios: [
+      {
+        id: "A", estado: "ruim",
+        promptNota: "A lista enumera quatro botões. A diretriz G17, mais abaixo, também pede a opção de rejeitar.",
+        linhas: [[173, 177], [210, 214]],
+        observado: "A área Decisão da Monitoria oferece quatro ações, sem a opção Rejeitar.",
+        recorte: [1240, 424, 386, 264]
+      },
+      {
+        id: "B", estado: "ok",
+        promptNota: "B mantém tanto a lista de quatro botões quanto a instrução de rejeitar na G17.",
+        linhas: [[164, 168], [183, 187]],
+        observado: "A opção Rejeitar aparece à direita, junto das outras ações.",
+        recorte: [699, 680, 919, 108],
+        destaque: [825, 42, 72, 32]
+      }
+    ]
+  },
+  {
+    id: "confianca-dashboard",
+    titulo: "A quem se refere a confiança da IA?",
+    prompt: "P1", tela: "dashboard", modelos: "M08", problemas: ["E1-04"],
+    heuristica: "Correspondência entre o sistema e o mundo real",
+    hax: "G2 · indicar quão bem a IA pode desempenhar a tarefa",
+    impacto: "Para a tarefa Compreender, B deixa claro qual aluno foi avaliado. Os dois prompts pedem o mesmo percentual.",
+    cenarios: [
+      {
+        id: "A", estado: "parcial",
+        promptNota: "O texto pede 87% e uma barra. A instrução deixa em aberto a qual aluno associar esse valor.",
+        linhas: [[139, 142]],
+        observado: "A barra de 87% fica abaixo da lista de alunos, sem identificar a quem o percentual se refere.",
+        recorte: [332, 682, 535, 141]
+      },
+      {
+        id: "B", estado: "ok",
+        promptNota: "B repete a instrução de A. A associação por aluno aparece na interface gerada.",
+        linhas: [[130, 133]],
+        observado: "A linha selecionada mostra Maria Oliveira e sua confiança de 87%. O painel repete o número na análise dela.",
+        recorte: [324, 343, 367, 158],
+        destaque: [9, 43, 344, 49]
+      }
+    ]
+  },
+  {
+    id: "confianca-alunos",
+    titulo: "Quando a confiança da IA é baixa",
+    prompt: "P2", tela: "alunos", modelos: "M08", problemas: ["PC-02"],
+    heuristica: "Visibilidade do status do sistema",
+    hax: "G2 · indicar quão bem a IA pode desempenhar a tarefa",
+    impacto: "Para a tarefa Compreender, B informa o grau de confiança que a IA apresenta para o caso. Os 42% são um valor de exemplo definido no prompt.",
+    cenarios: [
+      {
+        id: "B", estado: "ok",
+        promptNota: "Pede uma barra de confiança baixa no perfil de João e explica que faltam dados.",
+        linhas: [[127, 136]],
+        observado: "A barra mostra 42% e explica que a confiança foi reduzida por falta de dados suficientes.",
+        recorte: [649, 615, 622, 87]
+      },
+      {
+        id: "C", estado: "ruim",
+        promptNota: "O trecho pede que a IA explique o que encontrou. O nível de confiança fica fora do pedido.",
+        linhas: [[11, 12]],
+        observado: "A IA explica os dados e conclui «prioridade ALTA» sem indicar seu nível de confiança.",
+        recorte: [879, 518, 750, 147]
+      }
+    ]
+  },
+  {
+    id: "tratar-erro",
+    titulo: "O que fazer quando os dados são insuficientes?",
+    prompt: "P2", tela: "alunos", modelos: "M06 M10", problemas: ["PC-02"],
+    heuristica: "Visibilidade do status do sistema",
+    hax: "G10 · limitar o que a IA recomenda quando há dúvida",
+    impacto: "Para a tarefa Tratar erro, B ajuda a monitora a confirmar os dados antes de escolher um canal de contato.",
+    cenarios: [
+      {
+        id: "B", estado: "ok",
+        promptNota: "Pede que a IA avise quando não puder confirmar o canal e oriente a monitora a atualizar os dados ou escolher outra estratégia.",
+        linhas: [[111, 117], [159, 165]],
+        observado: "O cartão Recomendação segura orienta a atualizar o contato ou escolher outra estratégia antes de enviar uma mensagem.",
+        recorte: [1278, 405, 347, 114]
+      },
+      {
+        id: "C", estado: "ruim",
+        promptNota: "O trecho pede que a IA explique os dados e que a monitora possa corrigi-los. Faltam instruções sobre o que recomendar diante da dúvida.",
+        linhas: [[11, 13]],
+        observado: "Há um botão para corrigir dados. A conclusão aponta prioridade alta sem orientar a validação do canal antes do contato.",
+        recorte: [881, 583, 746, 170]
+      }
+    ]
+  },
+  {
+    id: "historico",
+    titulo: "Rever recomendações anteriores e seus resultados",
+    prompt: "P3", tela: "relatorios", modelos: "M11", problemas: ["PB-02", "PC-03"],
+    heuristica: "Visibilidade do status do sistema e reconhecimento em vez de memorização",
+    hax: "G12 · lembrar interações recentes e G16 · comunicar consequências das ações",
+    impacto: "Para a tarefa Acompanhar, B permite consultar recomendações anteriores, mas ainda faltam o aluno e o responsável por cada ação.",
+    cenarios: [
+      {
+        id: "B", estado: "parcial",
+        promptNota: "Pede uma tabela com data, recomendação, resultado e avaliação da monitoria.",
+        linhas: [[142, 149]],
+        observado: "A tabela mostra decisões e resultados anteriores. Ela ainda não identifica o aluno ou o autor de cada ação.",
+        recorte: [754, 683, 875, 216]
+      },
+      {
+        id: "C", estado: "ruim",
+        promptNota: "O trecho pede indicadores, gráficos e identificação do conteúdo gerado pela IA. A tabela de histórico fica fora do pedido.",
+        linhas: [[8, 12]],
+        observado: "Relatórios mostra uma leitura dos resultados para validar ou descartar, sem uma tabela de recomendações anteriores.",
+        recorte: [1082, 532, 565, 225]
+      }
+    ]
+  }
+];

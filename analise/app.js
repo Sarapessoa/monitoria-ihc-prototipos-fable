@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   var D = window.DADOS;
+  var EVIDENCIAS = window.EVIDENCIAS;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
@@ -19,7 +20,8 @@
     ["Tratar erro", "ok", "ok", "ruim"], ["Acompanhar", "parcial", "parcial", "ruim"], ["Ajuda", "na", "na", "na"]
   ];
   var MUDOU = [
-    ["pos", "Resolvido em B e C", "Rejeitar no Dashboard, referente da confiança e cor da prioridade.", ["E1-01", "E1-04", "E1-08"]],
+    ["pos", "Resolvido em B e C", "Rejeitar no Dashboard e cor da prioridade.", ["E1-01", "E1-08"]],
+    ["pos", "Resolvido em B", "O Dashboard associa a confiança ao aluno. C não exibe essa informação.", ["E1-04", "PC-02"]],
     ["par", "Persiste nos três", "Falta a lista de alunos e a autoria dos históricos.", ["E1-02", "PB-01", "PC-01", "E1-06", "PB-02", "PC-03"]],
     ["neg", "Novo em B e C", "O telefone do aluno aparece completo, contra o requisito R3.", ["PB-05", "PC-04"]],
     ["neg", "Novo em C", "Nenhuma tela mostra a confiança da IA.", ["PC-02"]]
@@ -31,6 +33,11 @@
   var SEM_EM_C = ["M04", "M06", "M08", "M10", "M11", "M12", "M13", "M15", "M17", "M18", "M19", "M20", "M21", "M22"];
   var CORSEV = { 3: "var(--neg)", 2: "#d97706", 1: "#94a3ab" };
   var NOMESEV = { 3: "maior", 2: "menor", 1: "cosmético" };
+  var EST_CRITERIO = {
+    ok: ["pos", "Atendido"],
+    parcial: ["par", "Atendido em parte"],
+    ruim: ["neg", "Não atendido"]
+  };
 
   function img(c, tela, anot) {
     if (tela === "moldura") anot = false;
@@ -74,7 +81,7 @@
     TELAS.forEach(function (t) { ABC.forEach(function (c) { out.push({ tipo: "tela", c: c, tela: t[0], anot: eT.anot === "1" && t[0] !== "moldura", src: img(c, t[0], eT.anot === "1"), prot: vivo(c, t[0]) }); }); });
     return out;
   }
-  var GAL = { telas: galTelas, prob: function () { return listaProb(); }, melh: function () {
+  var GAL = { telas: galTelas, evidencia: function () { return galEvidencia(); }, prob: function () { return listaProb(); }, melh: function () {
     return ["dashboard", "alunos", "relatorios"].map(function (t) { return { tipo: "melh", tela: t, src: "../maximo/" + t + ".png", prot: "../maximo/" + t + ".html" }; });
   } };
 
@@ -212,7 +219,7 @@
       var p = it.p, g = GRUPOS.filter(function (x) { return x.indexOf(p.id) >= 0; })[0], outros = g ? g.filter(function (x) { return x !== p.id; }) : [];
       return '<div class="chips"><span class="cen-top">' + letra(p.cenario, true) + " " + CEN[p.cenario].nome + "</span>" + seloSev(p.sev) + "</div>" +
         "<h3>" + esc(p.curto) + '</h3><p style="margin:0 0 14px;color:var(--sub)">' + esc(p.problema) + '</p><dl class="dl">' +
-        "<dt>Tela</dt><dd>" + esc(p.tela) + "</dd><dt>Critério</dt><dd>" + esc(p.heuristica) + "</dd><dt>Consequência</dt><dd>" + esc(p.consequencia) + "</dd>" +
+        "<dt>Tela</dt><dd>" + esc(p.tela) + "</dd><dt>Heurística ou critério</dt><dd>" + esc(p.heuristica) + "</dd><dt>Consequência</dt><dd>" + esc(p.consequencia) + "</dd>" +
         "<dt>Origem no prompt</dt><dd>" + selo("neu", ORIG[p.origem]) + " " + esc(p.nota) + (p.specs.length ? " " + specs(p.specs.join(" ")) : "") + "</dd>" +
         (outros.length ? '<dt>Também em</dt><dd><span class="ids">' + outros.map(idl).join("") + "</span></dd>" : "") +
         '</dl><div class="acoes"><button type="button" class="btn" data-mv="ver" data-alvo="#problemas/' + p.id + '">Ver na lista</button></div>';
@@ -243,9 +250,61 @@
     var d = v - ref; if (!d) return '<span class="delta s-neu">=</span>';
     return '<span class="delta ' + (d < 0 ? "s-pos" : "s-neg") + '" title="Em relação a A">' + (d < 0 ? "−" : "+") + Math.abs(d) + "</span>";
   }
+  function referenciaEvidencia(caso, aba) {
+    return "#" + aba + "/" + (aba === "prompts" ? caso.prompt + "/" : "") + caso.id;
+  }
+  function criterioEvidencia(caso) {
+    return '<p class="criterio-evidencia"><strong>Heurística de Nielsen</strong> ' + esc(caso.heuristica) +
+      '<br><strong>Diretriz humano–IA (HAX)</strong> ' + esc(caso.hax) + '</p>';
+  }
+  function nomeCenario(cenario) {
+    return letra(cenario.id, true) + '<span>' + CEN[cenario.id].nome + '</span>';
+  }
+  function resultadoEvidencia(cenario) {
+    var estado = EST_CRITERIO[cenario.estado];
+    return selo(estado[0], estado[1]) + '<p>' + esc(cenario.observado) + '</p>';
+  }
+  function cartaoEvidencia(caso) {
+    return '<article class="cadeia" id="evidencia-' + caso.id + '" tabindex="-1">' +
+      '<div class="cadeia-top"><h3>' + esc(caso.titulo) + '</h3><span class="conta">' + NT[caso.tela] + '</span></div>' +
+      criterioEvidencia(caso) +
+      '<div class="evidencia-par">' + caso.cenarios.map(function (cenario) {
+        return '<div class="evidencia-resultado"><div class="cen-top">' + nomeCenario(cenario) + '</div>' +
+          resultadoEvidencia(cenario) + '</div>';
+      }).join("") + '</div>' +
+      '<p>' + esc(caso.impacto) + '</p>' +
+      '<div class="cadeia-links"><a class="btn" href="' + referenciaEvidencia(caso, "prompts") + '">Ver no prompt</a>' +
+      '<a class="btn prim" href="' + referenciaEvidencia(caso, "telas") + '">Ver no protótipo</a>' +
+      '<span class="ids" aria-label="Especificações">' + specs(caso.modelos) + '</span>' +
+      '<span class="ids" aria-label="Problemas registrados">' + caso.problemas.map(idl).join("") + '</span></div></article>';
+  }
+  function rEvidencias() {
+    return '<section class="bloco" id="evidencias" aria-labelledby="titulo-evidencias"><div class="cab-bloco"><div><h2 id="titulo-evidencias">Evidência decisiva: do prompt ao resultado</h2></div>' +
+      '<p>Compare o que foi pedido e o que apareceu nas telas de cada par.</p></div>' +
+      ["A", "B"].map(function (primeiro) {
+        var titulo = primeiro === "A" ? "A × B · o que mudou em relação ao Baseline" : "B × C · o que se perdeu no prompt mínimo";
+        var casos = EVIDENCIAS.filter(function (caso) { return caso.cenarios[0].id === primeiro; });
+        return '<div class="grupo-evidencias"><h3>' + titulo + '</h3><div class="cadeias">' +
+          casos.map(cartaoEvidencia).join("") + '</div></div>';
+      }).join("") +
+      '<div class="limite-atribuicao"><b>Limite da evidência</b><span>O estudo avaliou uma geração por cenário. Várias instruções mudaram juntas, então as comparações mostram o que foi observado sem isolar o efeito de cada instrução.</span></div></section>';
+  }
   function rVisao() {
     var pA = probsDe("A"), gA = pA.filter(function (p) { return p.sev === 3; }).length;
-    var h = '<div class="titulo"><div><h1>Visão geral</h1><p>Três prompts com níveis diferentes de explicitação de IHC, as mesmas telas e as mesmas tarefas.</p></div></div><div class="g3">';
+    var h = '<div class="titulo titulo-resultado"><div><span class="eyebrow">Parte 3 · avaliação comparativa</span><h1>Resultado da comparação</h1><p>Mesmas tarefas e mesmos critérios de usabilidade e UX aplicados aos três protótipos.</p></div><a class="btn" href="#prompts">Ver prompts completos</a></div>' +
+      '<section class="veredito" aria-labelledby="titulo-veredito"><div class="veredito-copia"><div class="veredito-selo">Prompt recomendado</div><div class="veredito-titulo"><span class="letra letra-g">B</span><div><h2 id="titulo-veredito">Intermediário teve o melhor resultado</h2><p>Foi o menor conjunto testado que manteve as tarefas centrais viáveis e o controle humano completo, com menos problemas graves que A e C.</p></div></div><div class="veredito-acoes"><a class="btn veredito-btn" href="#visao/evidencias">Ver evidências</a><a class="btn veredito-btn secundario" href="#telas">Comparar as telas</a></div></div>' +
+      '<div class="veredito-numeros" aria-label="Resumo do cenário B"><div><b>16</b><span>especificações</span><small>6 a menos que A</small></div><div><b>5</b><span>problemas</span><small>2 a menos que A</small></div><div><b>2</b><span>problemas graves</span><small>menor quantidade</small></div><div><b>4/5</b><span>tarefas viáveis</span><small>1 parcial</small></div></div></section>' +
+      '<div class="nota-veredito"><b>O que “melhor” significa aqui?</b><span>B é o melhor entre os três prompts testados, não uma solução sem falhas. Ainda faltam lista de alunos e autoria nos históricos — requisitos ausentes nos três cenários.</span><span class="ids">' + idl("PB-01") + idl("PB-02") + '</span></div>' +
+      '<div class="bloco bloco-primeiro"><div class="cab-bloco"><div><span class="eyebrow">3.2 · matriz de resultados</span><h2>Comparação organizada</h2></div><p>Quantidade, gravidade e consequência dos problemas.</p></div><div class="painel tab comparacao-direta"><table><thead><tr><th>Critério</th><th>A · Baseline</th><th class="col-vencedora">B · Intermediário <span>melhor resultado</span></th><th>C · Mínimo</th></tr></thead><tbody>' +
+      '<tr><td class="n">Especificações</td><td>22 · essenciais, importantes e complementares</td><td class="col-vencedora">16 · essenciais e importantes</td><td>7 · apenas essenciais</td></tr>' +
+      '<tr><td class="n">Problemas / graves</td><td><b>7 / 4</b></td><td class="col-vencedora"><b>5 / 2</b></td><td><b>5 / 3</b></td></tr>' +
+      '<tr><td class="n">Tarefas</td><td>Decidir incompleto; Acompanhar frágil</td><td class="col-vencedora">4 viáveis; Acompanhar parcial</td><td>Compreender, Tratar erro e Acompanhar comprometidos</td></tr>' +
+      '<tr><td class="n">Humano–IA</td><td>Confiança sem referente e controle incompleto</td><td class="col-vencedora">Confiança contextualizada, cautela e controle humano</td><td>Sem confiança, cautela ou histórico de recomendações</td></tr>' +
+      '<tr><td class="n">Síntese</td><td>' + selo("par", "Excesso não garantiu qualidade") + '</td><td class="col-vencedora">' + selo("pos", "Melhor equilíbrio") + '</td><td>' + selo("neg", "Enxugamento excessivo") + '</td></tr>' +
+      '</tbody></table></div></div>' +
+      rEvidencias() +
+      '<div class="bloco"><div class="cab-bloco"><div><span class="eyebrow">3.4 · síntese e recomendação</span><h2>Como melhorar o melhor prompt</h2></div><p>B é a base recomendada; quatro lacunas ainda precisam ser explicitadas.</p></div><div class="recomendacao"><div class="recomendacao-base"><span class="letra">B</span><div><b>Manter os 7 essenciais + 9 importantes</b><p>Esse foi o conjunto mínimo testado com qualidade aceitável nas tarefas centrais.</p></div></div><div class="recomendacao-add"><span>Acrescentar ao próximo prompt</span><ul><li>lista de alunos com busca e filtros;</li><li>aluno e autoria em cada registro do histórico;</li><li>tamanho mínimo de texto e contraste de 4,5:1;</li><li>minimização de dados pessoais de contato.</li></ul></div></div></div>' +
+      '<div class="bloco"><div class="cab-bloco"><div><span class="eyebrow">Detalhamento dos cenários</span><h2>Quantidade e severidade</h2></div><p>Os cartões abaixo usam a mesma escala de Nielsen.</p></div><div class="g3">';
     ABC.forEach(function (c) {
       var ps = probsDe(c), graves = ps.filter(function (p) { return p.sev === 3; }).length, ref = c !== "A";
       var cont = [3, 2, 1].map(function (s) { return [s, ps.filter(function (p) { return p.sev === s; }).length]; }).filter(function (x) { return x[1]; });
@@ -255,17 +314,53 @@
         '<div class="barra-sev">' + cont.map(function (x) { return '<i style="flex:' + x[1] + ";background:" + CORSEV[x[0]] + '"></i>'; }).join("") + '</div><div class="leg-sev">' +
         cont.map(function (x) { return '<span class="ls" style="--c:' + CORSEV[x[0]] + '">' + x[1] + " " + NOMESEV[x[0]] + (x[1] > 1 ? (x[0] === 1 ? "s" : "es") : "") + "</span>"; }).join("") + "</div></div>";
     });
-    h += '</div><div class="bloco"><h2>Tarefas</h2><div class="painel tab"><table><thead><tr><th>Tarefa</th>' + ABC.map(function (c) { return "<th>" + c + " · " + CEN[c].nome + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    h += '</div><div class="bloco"><div class="cab-bloco"><div><span class="eyebrow">3.1 · adequação às tarefas</span><h2>Resultado por tarefa</h2></div><p>Ajuda não foi avaliável em nenhum cenário.</p></div><div class="painel tab"><table><thead><tr><th>Tarefa</th>' + ABC.map(function (c) { return "<th>" + c + " · " + CEN[c].nome + "</th>"; }).join("") + "</tr></thead><tbody>" +
       TAREFAS.map(function (t) { return '<tr><td class="n">' + t[0] + "</td>" + [1, 2, 3].map(function (i) { return "<td>" + seloEst(t[i]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div></div>";
-    h += '<div class="bloco"><h2>O que mudou em relação a A</h2><div class="g2">' + MUDOU.map(function (m) {
+    h += '<div class="bloco"><div class="cab-bloco"><div><span class="eyebrow">Leitura transversal</span><h2>O que mudou em relação a A</h2></div><p>Problemas resolvidos, persistentes e novos.</p></div><div class="g2">' + MUDOU.map(function (m) {
       return '<div class="painel mud"><div>' + selo(m[0], m[1]) + "</div><p>" + esc(m[2]) + '</p><span class="ids">' + m[3].map(idl).join("") + "</span></div>";
     }).join("") + "</div></div>";
-    h += '<div class="bloco"><h2>Tabelas do relatório</h2>' + [["Matriz de resultados", "Tabela 19", D.t19], ["Síntese da UX", "Tabela 18", D.t18], ["Explicitação por plano de Garrett", "Tabela 20", D.t20], ["Conjunto mínimo de especificações", "Tabela 21", D.t21]]
+    h += '<div class="bloco"><div class="cab-bloco"><div><span class="eyebrow">Entregável 7</span><h2>Tabelas completas do relatório</h2></div><p>Evidências, interpretação e conjunto mínimo.</p></div>' + [["Matriz de resultados", "Tabela 19", D.t19], ["Síntese da UX", "Tabela 18", D.t18], ["Explicitação por plano de Garrett", "Tabela 20", D.t20], ["Conjunto mínimo de especificações", "Tabela 21", D.t21]]
       .map(function (t) { return '<details class="painel acc"><summary><span>' + t[0] + ' <span class="conta">· ' + t[1] + "</span></span></summary>" + tabela(t[2]) + "</details>"; }).join("") + "</div>";
     $("#sec-visao").innerHTML = h;
   }
 
   // ---------------- Telas ----------------
+  function cabEvidencia(caso, aba) {
+    var noPrompt = aba === "prompts";
+    var outraAba = noPrompt ? "telas" : "prompts";
+    var par = caso.cenarios.map(function (cenario) { return cenario.id; }).join(" × ");
+    return '<div class="evidencia-voltar"><a href="' + referenciaEvidencia(caso, "visao") + '">← Voltar à evidência</a></div>' +
+      '<div class="titulo"><div><h1 id="titulo-caso" tabindex="-1">' + esc(caso.titulo) + '</h1><p>' +
+      (noPrompt ? "Trechos do prompt · " + caso.prompt + " · " : "Comparação de protótipos · ") + NT[caso.tela] + " · " + par +
+      '</p></div><div class="evidencia-acoes"><a class="btn prim" href="' + referenciaEvidencia(caso, outraAba) + '">' +
+      (noPrompt ? "Ver no protótipo" : "Ver no prompt") + '</a><a class="btn" href="#' + aba + '">' +
+      (noPrompt ? "Todos os prompts" : "Todas as telas") + '</a></div></div>' + criterioEvidencia(caso);
+  }
+  function galEvidencia() {
+    var caso = eT.caso;
+    return caso.cenarios.map(function (cenario) {
+      return { tipo: "tela", c: cenario.id, tela: caso.tela, anot: false,
+        src: img(cenario.id, caso.tela, false), prot: vivo(cenario.id, caso.tela) };
+    });
+  }
+  function rTelaEvidencia(caso) {
+    var gal = galEvidencia();
+    $("#sec-telas").innerHTML = cabEvidencia(caso, "telas") +
+      '<div class="evidencia-par evidencia-paineis">' + caso.cenarios.map(function (cenario, i) {
+        var recorte = cenario.recorte, x = recorte[0], y = recorte[1], w = recorte[2], h = recorte[3];
+        var estilo = 'width:' + (1672 / w * 100) + '%;left:' + (-x / w * 100) + '%;top:' + (-y / h * 100) + '%';
+        var alvo = cenario.destaque;
+        var destaque = alvo ? '<span class="evidencia-alvo" aria-hidden="true" style="left:' + (alvo[0] / w * 100) +
+          '%;top:' + (alvo[1] / h * 100) + '%;width:' + (alvo[2] / w * 100) + '%;height:' + (alvo[3] / h * 100) + '%"></span>' : "";
+        return '<article class="painel evidencia-painel"><h2 class="cen-top">' + nomeCenario(cenario) + '</h2>' +
+          '<div class="evidencia-resumo">' + resultadoEvidencia(cenario) + '</div>' +
+          '<button type="button" class="evidencia-recorte" data-gal="evidencia" data-i="' + i +
+          '" aria-label="Ampliar a tela completa do cenário ' + cenario.id + '" style="aspect-ratio:' + w + '/' + h + '">' +
+          '<img src="' + gal[i].src + '" style="' + estilo + '" alt="">' + destaque + '</button>' +
+          '<div class="evidencia-acoes"><button type="button" class="btn" data-gal="evidencia" data-i="' + i + '">Ver tela completa</button>' +
+          '<a href="' + gal[i].prot + '" target="_blank" rel="noopener">Abrir protótipo ↗</a></div></article>';
+      }).join("") + '</div><p class="evidencia-impacto">' + esc(caso.impacto) + '</p>';
+  }
   function rTelas() {
     var gal = galTelas();
     var h = '<div class="titulo"><div><h1>Telas</h1><p>A mesma tela nos três cenários.</p></div></div><div class="ferr">' + seg("tela", eT.tela, TELAS) + '<label class="chave"><input type="checkbox" id="chAnot"' + (eT.anot === "1" ? " checked" : "") + '> Mostrar anotações</label></div><div class="g3">';
@@ -288,6 +383,37 @@
   // ---------------- Prompts (diff no padrão de revisão de código) ----------------
   var NP = { P0: "Frame Master", P1: "Dashboard", P2: "Alunos", P3: "Relatórios" };
   var eP = { p: "P1", modo: "AB", abertos: {} }, eM = { p: "P1", abertos: {} };
+  function linhasPrompt(prompt, cenario) {
+    var P = D.prompts[prompt];
+    if (cenario === "B") {
+      return P.A.filter(function (l) { return l.b; }).map(function (l) {
+        return { n: l.b, texto: l.s === "chg" ? l.novo : l.t };
+      });
+    }
+    return P[cenario].map(function (l, i) { return { n: i + 1, texto: l.t }; });
+  }
+  function rPromptEvidencia(caso) {
+    var prefixos = { A: "baseline", B: "B", C: "MIN" };
+    $("#sec-prompts").innerHTML = cabEvidencia(caso, "prompts") +
+      '<p class="conta">O destaque indica as linhas relevantes em cada versão. As linhas ao redor dão contexto.</p>' +
+      '<div class="evidencia-par evidencia-paineis">' + caso.cenarios.map(function (cenario) {
+        var linhas = linhasPrompt(caso.prompt, cenario.id);
+        var trechos = cenario.linhas.map(function (faixa) {
+          var inicio = faixa[0], fim = faixa[1];
+          return '<div class="evidencia-trecho"><p class="conta">Linhas ' + inicio + '–' + fim + '</p>' +
+            linhas.filter(function (linha) { return linha.n >= inicio - 1 && linha.n <= fim + 1; }).map(function (linha) {
+              var texto = esc(linha.texto) || " ";
+              var destaque = linha.n >= inicio && linha.n <= fim && linha.texto.trim();
+              return '<div class="evidencia-linha"><span class="evidencia-num" aria-hidden="true">' + linha.n + '</span>' +
+                (destaque ? '<mark>' + texto + '</mark>' : '<span>' + texto + '</span>') + '</div>';
+            }).join("") + '</div>';
+        }).join("");
+        var arquivo = "../registro/prompts/" + prefixos[cenario.id] + "_" + caso.prompt + ".txt";
+        return '<article class="painel evidencia-painel"><h2 class="cen-top">' + nomeCenario(cenario) + '</h2>' +
+          '<p class="evidencia-nota-prompt">' + esc(cenario.promptNota) + '</p>' + trechos +
+          '<a href="' + arquivo + '" target="_blank" rel="noopener">Abrir prompt ' + cenario.id + ' completo ↗</a></article>';
+      }).join("") + '</div>';
+  }
   // linha de diff: g1/g2 = números, k = ctx | del | add | vazio
   function lin(g1, g2, k, html) {
     var mk = k === "del" ? "−" : k === "add" ? "+" : "";
@@ -433,10 +559,14 @@
       var p = it.p, ab = !!ePr.abertos[p.id], g = GRUPOS.filter(function (x) { return x.indexOf(p.id) >= 0; })[0], outros = g ? g.filter(function (x) { return x !== p.id; }) : [];
       h += '<div class="it' + (ab ? " aberto" : "") + '" id="prob-' + p.id + '"><button type="button" data-it="' + p.id + '" aria-expanded="' + ab + '">' + seloSev(p.sev) + '<span class="id">' + p.id + '</span><span class="tt">' + esc(p.curto) + '</span><span class="meta">' + letra(p.cenario, true) + esc(p.telas.map(function (t) { return NT[t]; }).join(", ")) + " " + selo("neu", ORIG[p.origem]) + '</span><span class="chev"></span></button>';
       if (ab) {
-        h += '<div class="it-det"><div><p class="desc">' + esc(p.problema) + '</p><dl class="dl"><dt>Critério</dt><dd>' + esc(p.heuristica) + "</dd><dt>Consequência</dt><dd>" + esc(p.consequencia) + "</dd>" +
+        var comparacoes = EVIDENCIAS.filter(function (caso) { return caso.problemas.indexOf(p.id) >= 0; });
+        h += '<div class="it-det"><div><p class="desc">' + esc(p.problema) + '</p><dl class="dl"><dt>Heurística ou critério</dt><dd>' + esc(p.heuristica) + "</dd><dt>Consequência</dt><dd>" + esc(p.consequencia) + "</dd>" +
           "<dt>Origem no prompt</dt><dd>" + esc(p.nota) + (p.specs.length ? ' <span class="ids">' + specs(p.specs.join(" ")) + "</span>" : "") + "</dd>" +
           (outros.length ? '<dt>Também em</dt><dd><span class="ids">' + outros.map(idl).join("") + "</span></dd>" : "") +
-          '</dl></div><div><button type="button" class="moldura" data-gal="prob" data-i="' + k + '" aria-label="Abrir figura de ' + p.id + '"><img loading="lazy" src="' + it.src + '" alt=""></button><p class="conta" style="margin:8px 0 0">' + esc(p.evidencia) + "</p></div></div>";
+          '</dl>' + (comparacoes.length ? '<div class="cadeia-links">' + comparacoes.map(function (caso) {
+            return '<a href="' + referenciaEvidencia(caso, "telas") + '">' + esc(caso.titulo) + ' →</a>';
+          }).join("") + '</div>' : "") +
+          '</div><div><button type="button" class="moldura" data-gal="prob" data-i="' + k + '" aria-label="Abrir figura de ' + p.id + '"><img loading="lazy" src="' + it.src + '" alt=""></button><p class="conta" style="margin:8px 0 0">' + esc(p.evidencia) + "</p></div></div>";
       }
       h += "</div>";
     });
@@ -487,13 +617,34 @@
     if (!$("#sec-" + aba)) aba = "visao";
     $$(".secao").forEach(function (s) { s.classList.toggle("ativa", s.id === "sec-" + aba); });
     $$(".nav a").forEach(function (a) { a.classList.toggle("ativa", a.dataset.aba === aba); if (a.dataset.aba === aba) { var nv = a.parentNode, ra = a.getBoundingClientRect(), rn = nv.getBoundingClientRect(); if (ra.right > rn.right - 24 || ra.left < rn.left) nv.scrollLeft += ra.left - rn.left - 8; } });
-    if (aba === "visao" && !feito.visao) { rVisao(); feito.visao = 1; }
-    if (aba === "telas") rTelas();
-    if (aba === "prompts") { if (arg && D.prompts[arg]) { eP.p = arg; eP.modo = "AB"; } rPrompts(); }
+    if (aba === "visao") {
+      if (!feito.visao) { rVisao(); feito.visao = 1; }
+      var alvo = arg === "evidencias" ? $("#titulo-evidencias") : document.getElementById("evidencia-" + arg);
+      if (alvo) {
+        alvo.setAttribute("tabindex", "-1");
+        alvo.focus({ preventScroll: true });
+        alvo.scrollIntoView({ block: "start" });
+      }
+    }
+    if (aba === "telas") {
+      eT.caso = EVIDENCIAS.find(function (caso) { return caso.id === arg; });
+      if (eT.caso) rTelaEvidencia(eT.caso); else rTelas();
+    }
+    if (aba === "prompts") {
+      var casoPrompt = EVIDENCIAS.find(function (caso) { return caso.prompt === arg && caso.id === partes[2]; });
+      if (casoPrompt) {
+        rPromptEvidencia(casoPrompt);
+      } else {
+        if (arg && D.prompts[arg]) { eP.p = arg; eP.modo = "AB"; }
+        rPrompts();
+      }
+    }
     if (aba === "especificacoes") { if (arg) eE = { plano: "", imp: "", aberto: arg }; rEsp(); if (arg) { var tr = document.getElementById("esp-" + arg); if (tr) tr.scrollIntoView({ block: "start" }); } }
     if (aba === "problemas") { if (arg) ePr = { c: "", s: "", t: "", o: "", abertos: {} }; rProb(arg); }
     if (aba === "melhorias") rMelh();
-    if (!arg) window.scrollTo(0, 0);
+    var tituloCaso = (aba === "telas" || aba === "prompts") && $("#titulo-caso", $("#sec-" + aba));
+    if (tituloCaso) tituloCaso.focus({ preventScroll: true });
+    if (!arg || aba === "telas" || aba === "prompts") window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", ir);
   ir();

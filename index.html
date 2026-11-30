@@ -15,6 +15,14 @@
   a.card img { width: 100%; border-radius: 8px; border: 1px solid #e3e8ec; }
   a.card h2 { font-size: 18px; margin: 12px 0 4px; }
   a.card span { font-size: 14px; color: #4a5b66; }
+  a.resultado { display: block; margin: 32px 0; padding: 24px; border-radius: 16px; color: #fff; text-decoration: none; background: linear-gradient(135deg, #0d3b4c, #155b70); box-shadow: 0 12px 28px rgba(13, 59, 76, .18); }
+  a.resultado:hover { background: linear-gradient(135deg, #0a3241, #104f62); }
+  .resultado-kicker { display: block; margin-bottom: 8px; color: #b9dbe5; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .resultado-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .resultado-linha b { font-size: 24px; }
+  .resultado-linha em { padding: 4px 9px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 12px; font-style: normal; font-weight: 700; }
+  .resultado-texto { display: block; max-width: 720px; margin-top: 8px; color: #e6f1f4; line-height: 1.5; }
+  .resultado-acao { display: block; margin-top: 18px; font-weight: 700; }
   footer { font-size: 14px; color: #4a5b66; }
 </style>
 </head>
@@ -27,8 +35,12 @@
     <a class="card" href="intermediario/dashboard.html"><img src="intermediario/dashboard.png" alt="Dashboard do cenário B - Intermediário"><h2>B - Intermediário</h2><span>Prompt Baseline sem as 6 especificações complementares (23/11/2026)</span></a>
     <a class="card" href="minimo/dashboard.html"><img src="minimo/dashboard.png" alt="Dashboard do cenário C - Mínimo"><h2>C - Mínimo</h2><span>Só as especificações essenciais e informações básicas sobre problema, público e finalidade (19/11/2026)</span></a>
   </div>
-  <h2 style="font-size:20px;margin:32px 0 4px">Análise comparativa</h2>
-  <p>Telas lado a lado, prompts com as diferenças marcadas, rastreabilidade entre especificações e resultados e os problemas de cada cenário: <a href="analise/">abrir a análise dos cenários A, B e C</a>.</p>
+  <a class="resultado" href="analise/">
+    <span class="resultado-kicker">Parte 3 · resultado da avaliação</span>
+    <span class="resultado-linha"><b>B · Intermediário</b><em>melhor resultado</em></span>
+    <span class="resultado-texto">Veja a comparação organizada, as evidências nos prompts e por que B apresentou o melhor equilíbrio entre especificação e qualidade.</span>
+    <span class="resultado-acao">Abrir análise comparativa →</span>
+  </a>
   <h2 style="font-size:20px;margin:32px 0 4px">Melhorias propostas</h2>
   <p>Fora da comparação entre os cenários. O Prompt Baseline foi mantido como referência, sem alterações.</p>
   <div class="cards" style="grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))">
