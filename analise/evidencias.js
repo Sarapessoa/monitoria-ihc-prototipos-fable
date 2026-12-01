@@ -171,7 +171,7 @@ window.EVIDENCIAS = [
           efeito: "No Mínimo, os mesmos problemas aparecem como dados, mas não como um limite da análise." }
       ] },
       conclusao: [
-        "A hipótese é direta: o Mínimo não mostrou a confiança porque o prompt dele não pede isso. O nível de confiança {M08} ficou fora dos sete modelos essenciais que formam o Mínimo, e com ele saíram o valor de 42%, a barra e a frase que explica a baixa confiança. O que o Mínimo manteve foi a explicação da IA {M07}, e ela aparece completa na tela: as quatro fontes analisadas e uma conclusão.",
+        "A hipótese é direta: o Mínimo não mostrou a confiança porque o prompt dele não pede isso. O nível de confiança {M08} ficou fora dos sete modelos essenciais que formam o Mínimo, junto com os cenários humano-IA {M06} e a correção e cautela {M10}, que também tratam da incerteza da IA; com eles saíram o valor de 42%, a barra e a frase que explica a baixa confiança. O que o Mínimo manteve foi a explicação da IA {M07}, e ela aparece completa na tela: as quatro fontes analisadas e uma conclusão.",
         "Isso mostra que explicar não é o mesmo que indicar confiança. No Intermediário, a IA diz o que analisou e também o quanto confia: 42%, por falta de dados, o que ajuda a monitora a tratar a recomendação com cautela, como pede a diretriz {G2}. No Mínimo, a mesma explicação termina em “prioridade ALTA” sem nenhuma indicação de quanto a IA confia nisso, embora nenhum canal de contato esteja validado. Sem um pedido explícito, a IA não passou a mostrar a própria incerteza."
       ]
     },
