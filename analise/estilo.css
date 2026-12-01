@@ -398,6 +398,8 @@ button.hipotese-dir:hover, button.hipotese-dir[aria-expanded="true"] { backgroun
 .hipotese-ver > .conta { margin: 8px 0 6px; }
 .hipotese-cod { max-height: none; border: 1px solid var(--linha); border-radius: 10px; padding: 4px 0; background: #fff; }
 .hipotese-cod .dl-l { grid-template-columns: 64px 84px 20px minmax(0, 1fr); }
+.hipotese-cod.hipotese-cod1 .dl-l { grid-template-columns: 44px 12px minmax(0, 1fr) auto; }
+.hipotese-ver .hipotese-cod1 + .conta { margin-top: 12px; }
 .hipotese-cod-cab .dl-g { font-family: var(--fonte); font-weight: 600; font-size: 11px; color: var(--mudo); }
 .hipotese-cen { display: block; font-size: 15px; }
 

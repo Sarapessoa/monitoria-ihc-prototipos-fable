@@ -392,29 +392,43 @@
     }
     return P[cenario].map(function (l, i) { return { n: i + 1, texto: l.t }; });
   }
+  // Seção Hipótese de uma evidência. Funciona para qualquer par de cenários (Baseline × Intermediário
+  // ou Intermediário × Mínimo): h.comum = instruções presentes nos dois prompts; h.so = o que existe só
+  // no prompt mais completo (h.so.cen) e falta no outro (h.so.outro).
   function hipoteseEvidencia(caso) {
     var h = caso.hipotese;
     if (!h) return "";
     hipCaso = caso;
-    var A = D.prompts[caso.prompt].A, lista = h.conflito[0], g17 = h.conflito[1];
+    var pr = caso.prompt, A = D.prompts[pr].A, tela = NT[caso.tela];
+    var X = caso.cenarios[0].id, Y = caso.cenarios[1].id, parAB = X === "A" && Y === "B";
+    var R = h.so.cen, O = h.so.outro, nR = CEN[R].nome, nO = CEN[O].nome;
     function faixa(f) { return f[0] === f[1] ? String(f[0]) : f[0] + "–" + f[1]; }
-    // trecho do prompt com a numeração de A e de B, no padrão do diff
-    function trecho(f) {
+    // Baseline × Intermediário: um só trecho com as duas numerações, no padrão do diff (cortes em vermelho)
+    function trechoAB(f) {
       return '<div class="dl-cod hipotese-cod"><div class="dl-l hipotese-cod-cab" aria-hidden="true"><span class="dl-g">Baseline</span><span class="dl-g">Intermediário</span><span class="dl-mk"></span><span class="dl-tx"></span></div>' +
         A.slice(f[0] - 1, f[1]).map(function (l, i) {
           var k = l.s === "cut" ? "del" : l.s === "chg" ? "alt" : "ctx";
           return lin(f[0] + i, l.b, k, esc(l.s === "chg" ? l.novo : l.t));
         }).join("") + '</div>';
     }
-    function ver(f, rotulo) {
-      return '<details class="hipotese-ver"><summary>' + (rotulo || "Ver no prompt") + '</summary><p class="conta">Linhas ' + faixa(f) + ' do prompt Baseline</p>' + trecho(f) + '</details>';
+    // um cenário só, com a numeração do próprio prompt
+    function trecho1(c, f) {
+      return '<p class="conta">Prompt ' + CEN[c].nome + ', ' + (f[0] === f[1] ? "linha " : "linhas ") + faixa(f) + '</p><div class="dl-cod hipotese-cod hipotese-cod1" data-cen="' + c + '">' +
+        linhasPrompt(pr, c).filter(function (l) { return l.n >= f[0] && l.n <= f[1]; }).map(function (l) { return lin1(l.n, "ctx", esc(l.texto)); }).join("") + '</div>';
     }
-    // linhas de instrução (não vazias) entre o fim da lista e o início da G17, em A e em B
+    function ver(rotulo, corpo) { return '<details class="hipotese-ver"><summary>' + rotulo + '</summary>' + corpo + '</details>'; }
+    function verComum(r) {
+      return parAB ? ver("Ver o trecho", '<p class="conta">Linhas ' + faixa(r.trechos.A) + ' do prompt Baseline</p>' + trechoAB(r.trechos.A))
+        : ver("Ver o trecho", trecho1(X, r.trechos[X]) + trecho1(Y, r.trechos[Y]));
+    }
+    function verSo(r) {
+      return R === "A" ? ver("Ver o trecho no " + nR, '<p class="conta">Linhas ' + faixa(r.trecho) + ' do prompt Baseline</p>' + trechoAB(r.trecho))
+        : ver("Ver o trecho no " + nR, trecho1(R, r.trecho));
+    }
+    // linhas de instrução (não vazias) entre os dois primeiros itens de h.comum; só usado quando o texto cita {dA}/{dB}
     function distancia(c) {
-      var de, ate;
-      if (c === "A") { de = lista.a[1]; ate = g17.a[0]; }
-      else { de = A[lista.a[1] - 1].b; ate = A[g17.a[0] - 1].b; }
-      return linhasPrompt(caso.prompt, c).filter(function (l) { return l.n > de && l.n < ate && l.texto.trim(); }).length;
+      var p = h.comum[0].trechos, q = h.comum[1].trechos;
+      return linhasPrompt(pr, c).filter(function (l) { return l.n > p[c][1] && l.n < q[c][0] && l.texto.trim(); }).length;
     }
     function passo(n, titulo) { return '<h3 class="hipotese-passo"><span aria-hidden="true">' + n + '</span>' + titulo + '</h3>'; }
     // Recortes justos em volta da área analisada, na mesma escala; só a área fica clara, o resto escurece.
@@ -434,7 +448,12 @@
           caixa(r[0], r[1], r[2], r[3], "hipotese-foco") + (d ? caixa(r[0] + d[0], r[1] + d[1], d[2], d[3], "hipotese-foco-item") : "") + '</span>';
       }).join("") + '</span>';
     }
-    var dA = distancia("A"), dB = distancia("B"), tela = NT[caso.tela], pr = caso.prompt;
+    function texto(t) {
+      // {dA}/{dB}: distâncias calculadas; {M..}/{G..}: etiquetas clicáveis de modelo e de diretriz
+      if (/\{d[AB]\}/.test(t)) t = t.replace("{dA}", "\u0001" + distancia("A") + "\u0002").replace("{dB}", "\u0001" + distancia("B") + "\u0002");
+      return esc(t).replace(/\u0001/g, '<b class="hipotese-dist">').replace(/\u0002/g, '</b>')
+        .replace(/\{(M\d\d)\}/g, function (_, id) { return modelos(id); }).replace(/\{(G\d+)\}/g, function (_, id) { return diretrizes(id); });
+    }
 
     return '<section class="bloco hipotese" aria-labelledby="titulo-hipotese">' +
       '<span class="eyebrow">Hipótese</span><h2 id="titulo-hipotese">' + esc(h.pergunta) + '</h2>' +
@@ -448,42 +467,38 @@
           enquadre(c) + '</button></figure>';
       }).join("") + '</div><p class="hipotese-fonte"><a href="' + referenciaEvidencia(caso, "telas") + '">Ver as telas inteiras →</a></p>' +
 
-      passo(2, "O que existe nos prompts Baseline e Intermediário") +
-      '<div class="painel hipotese-tabela hipotese-pedido">' + (
-        '<div role="table" aria-label="Instruções do prompt ' + pr + ' e o que cada tela seguiu">' +
-        '<div class="hipotese-linha hipotese-cab" role="row"><span role="columnheader">Instrução no prompt</span><span role="columnheader">O que pede</span><span role="columnheader">Tela do Baseline</span><span role="columnheader">Tela do Intermediário</span></div>' +
-        h.conflito.map(function (r) {
+      passo(2, "O que existe nos prompts " + CEN[X].nome + " e " + CEN[Y].nome) +
+      '<div class="painel hipotese-tabela hipotese-pedido">' +
+        '<div role="table" aria-label="Instruções presentes nos dois prompts e o que cada tela seguiu">' +
+        '<div class="hipotese-linha hipotese-cab" role="row"><span role="columnheader">Instrução no prompt</span><span role="columnheader">O que pede</span><span role="columnheader">Tela do ' + CEN[X].nome + '</span><span role="columnheader">Tela do ' + CEN[Y].nome + '</span></div>' +
+        h.comum.map(function (r) {
           function seguiu(c) {
             var t = r.telas[c];
             return '<div role="cell" class="hipotese-seguiu"><span class="hipotese-rot">Tela do ' + CEN[c].nome + '</span><span class="hipotese-status ' + t[0] + '">' +
               (t[0] === "sim" ? "Seguiu" : "Seguiu em parte") + '</span><p>' + esc(t[1]) + '</p></div>';
           }
           return '<div class="hipotese-linha" role="row">' +
-            '<div role="cell" class="hipotese-oque"><div class="hipotese-nome"><b>' + esc(r.nome) + '</b><span class="ids">' + modelos(r.ids) + '</span></div>' + ver(r.a, "Ver o trecho") + '</div>' +
+            '<div role="cell" class="hipotese-oque"><div class="hipotese-nome"><b>' + esc(r.nome) + '</b><span class="ids">' + modelos(r.ids) + '</span></div>' + verComum(r) + '</div>' +
             '<div role="cell" class="hipotese-pede"><span class="hipotese-rot">O que pede</span><ul class="hipotese-itens">' + r.itens.map(function (it) {
               return '<li>' + esc(it) + '</li>';
             }).join("") + '</ul></div>' +
-            seguiu("A") + seguiu("B") + '</div>';
-        }).join("") + '</div>') + '</div>' +
+            seguiu(X) + seguiu(Y) + '</div>';
+        }).join("") + '</div></div>' +
 
-      passo(3, "O que existe só no prompt Baseline") +
-      '<div class="painel hipotese-tabela" role="table" aria-label="Trechos retirados no Intermediário">' +
-      '<div class="hipotese-linha hipotese-cab" role="row"><span role="columnheader">O que é</span><span role="columnheader">No Baseline</span><span role="columnheader">No Intermediário</span><span role="columnheader">Por que pode ter influenciado</span></div>' +
-      h.cortes.map(function (r) {
+      passo(3, "O que existe só no prompt " + nR) +
+      '<div class="painel hipotese-tabela" role="table" aria-label="Trechos que existem só no prompt ' + nR + '">' +
+      '<div class="hipotese-linha hipotese-cab" role="row"><span role="columnheader">O que é</span><span role="columnheader">No ' + nR + '</span><span role="columnheader">No ' + nO + '</span><span role="columnheader">Por que pode ter influenciado</span></div>' +
+      h.so.itens.map(function (r) {
         return '<div class="hipotese-linha' + (r.fraco ? " fraco" : "") + '" role="row">' +
-          '<div role="cell" class="hipotese-oque"><div class="hipotese-nome"><b>' + esc(r.nome) + '</b><span class="ids">' + modelos(r.ids) + '</span></div><p>' + esc(r.oque) + '</p>' + ver(r.ver, "Ver o trecho no Baseline") + '</div>' +
-          '<div role="cell" class="hipotese-a"><span class="hipotese-rot">No Baseline</span><span class="hipotese-tem">Tem</span><p>' + esc(r.a) + '</p></div>' +
-          '<div role="cell" class="hipotese-b"><span class="hipotese-rot">No Intermediário</span><span class="hipotese-naotem">Não tem</span></div>' +
+          '<div role="cell" class="hipotese-oque"><div class="hipotese-nome"><b>' + esc(r.nome) + '</b><span class="ids">' + modelos(r.ids) + '</span></div><p>' + esc(r.oque) + '</p>' + verSo(r) + '</div>' +
+          '<div role="cell" class="hipotese-a"><span class="hipotese-rot">No ' + nR + '</span><span class="hipotese-tem">Tem</span><p>' + esc(r.tem) + '</p></div>' +
+          '<div role="cell" class="hipotese-b"><span class="hipotese-rot">No ' + nO + '</span><span class="hipotese-naotem">Não tem</span></div>' +
           '<div role="cell" class="hipotese-porque"><span class="hipotese-rot">Por que pode ter influenciado</span><p><b>Por quê:</b> ' + esc(r.porque) + '</p><p><b>Consequência:</b> ' + esc(r.efeito) + '</p></div>' +
           '</div>';
       }).join("") + '</div>' +
 
       passo(4, "Conclusão") +
-      '<div class="painel hipotese-conclusao">' + h.conclusao.map(function (t) {
-        // {dA}/{dB}: distâncias calculadas; {M..}/{G..}: etiquetas clicáveis de modelo e de diretriz
-        return '<p>' + esc(t).replace("{dA}", '<b class="hipotese-dist">' + dA + '</b>').replace("{dB}", '<b class="hipotese-dist">' + dB + '</b>')
-          .replace(/\{(M\d\d)\}/g, function (_, id) { return modelos(id); }).replace(/\{(G\d+)\}/g, function (_, id) { return diretrizes(id); }) + '</p>';
-      }).join("") + '</div>' +
+      '<div class="painel hipotese-conclusao">' + h.conclusao.map(function (t) { return '<p>' + texto(t) + '</p>'; }).join("") + '</div>' +
       '</section>';
   }
   // Etiquetas de modelo que abrem um balão com o resumo da especificação, sem sair da página.
@@ -493,15 +508,26 @@
       return '<button type="button" class="id hipotese-mod" data-modelo="' + id + '" aria-expanded="false" aria-haspopup="dialog" aria-label="O que é o modelo ' + id + '">' + id + '</button>';
     }).join(" ");
   }
-  // Diretrizes de interação humano–IA (HAX) citadas na hipótese. Nomes e fases conforme Amershi et al. (2019);
-  // "linhas" aponta o trecho do prompt P1 do Baseline, usado para mostrar o texto e se foi mantido no Intermediário.
+  // Diretrizes de interação humano–IA (HAX) citadas nas hipóteses. Nomes originais e fases conforme
+  // Amershi et al. (2019); a descrição em português é tradução nossa. "prompts" aponta, por prompt, as
+  // linhas da diretriz no Baseline (numeração de A), usadas para mostrar o texto e a presença em cada cenário.
   var DIRETRIZES = {
+    G2: { nome: "Deixar claro quão bem a IA faz o que faz", original: "Make clear how well the system can do what it can do", fase: "Inicialmente",
+      pede: "Ajudar o usuário a entender com que frequência a IA pode errar.", modelo: "M08", prompts: { P1: [202, 202] } },
     G3: { nome: "Agir no momento certo, de acordo com o contexto", original: "Time services based on context", fase: "Durante a interação",
-      pede: "Agir ou interromper conforme a tarefa e o ambiente em que o usuário está.", modelo: "M12", linhas: [204, 204] },
+      pede: "Agir ou interromper conforme a tarefa e o ambiente em que o usuário está.", modelo: "M12", prompts: { P1: [204, 204] } },
     G4: { nome: "Mostrar informações relevantes ao contexto", original: "Show contextually relevant information", fase: "Durante a interação",
-      pede: "Mostrar informações que importam para a tarefa e o ambiente atuais do usuário.", modelo: "M12", linhas: [206, 206] },
+      pede: "Mostrar informações que importam para a tarefa e o ambiente atuais do usuário.", modelo: "M12", prompts: { P1: [206, 206] } },
+    G9: { nome: "Facilitar a correção", original: "Support efficient correction", fase: "Quando a IA erra",
+      pede: "Tornar fácil editar, refinar ou desfazer o que a IA fez de errado.", modelo: "M10", prompts: { P2: [213, 214] } },
+    G10: { nome: "Limitar o serviço quando há dúvida", original: "Scope services when in doubt", fase: "Quando a IA erra",
+      pede: "Diante da incerteza, pedir esclarecimento ou reduzir o que a IA faz, em vez de agir como se tivesse certeza.", modelo: "M10", prompts: { P2: [216, 217] } },
+    G12: { nome: "Lembrar interações recentes", original: "Remember recent interactions", fase: "Com o tempo",
+      pede: "Guardar o que aconteceu recentemente e permitir que o usuário consulte isso com facilidade.", modelo: "M11", prompts: { P3: [199, 201] } },
+    G16: { nome: "Comunicar as consequências das ações", original: "Convey the consequences of user actions", fase: "Com o tempo",
+      pede: "Mostrar como as ações do usuário afetam o que a IA faz depois.", modelo: "M11", prompts: { P3: [209, 211] } },
     G17: { nome: "Oferecer controles globais", original: "Provide global controls", fase: "Com o tempo",
-      pede: "Permitir que o usuário controle, de forma geral, o que a IA faz e como ela se comporta.", modelo: "M09", linhas: [210, 214] }
+      pede: "Permitir que o usuário controle, de forma geral, o que a IA faz e como ela se comporta.", modelo: "M09", prompts: { P1: [210, 214], P2: [220, 221] } }
   };
   function diretrizes(txt) {
     return (String(txt).match(/\bG\d+\b/g) || []).map(function (id) {
@@ -509,15 +535,25 @@
     }).join(" ");
   }
   function conteudoDiretriz(id) {
-    var g = DIRETRIZES[id], L = D.prompts.P1.A.slice(g.linhas[0] - 1, g.linhas[1]).filter(function (l) { return l.t.trim(); });
-    var mantida = L.every(function (l) { return l.s !== "cut"; }), m = D.modelos.filter(function (x) { return x.id === g.modelo; })[0];
+    var g = DIRETRIZES[id], caso = hipCaso, pr = caso ? caso.prompt : "P1", f = g.prompts[pr];
+    var L = f ? D.prompts[pr].A.slice(f[0] - 1, f[1]).filter(function (l) { return l.t.trim(); }) : [];
+    var m = D.modelos.filter(function (x) { return x.id === g.modelo; })[0];
+    var parAB = caso && caso.cenarios[0].id === "A" && caso.cenarios[1].id === "B";
+    // presença da diretriz no prompt de cada cenário comparado
+    var situacao = (caso ? caso.cenarios : []).map(function (c) {
+      var v;
+      if (!L.length) v = "Não citada";
+      else if (c.id === "A") v = "Citada";
+      else if (c.id === "B") v = L.every(function (l) { return l.b; }) ? (parAB ? "Mantida" : "Citada") : "Retirada";
+      else v = D.prompts[pr].C.some(function (l) { return new RegExp("\\b" + id + "\\b").test(l.t); }) ? "Citada" : "Não citada";
+      return '<dt>No ' + CEN[c.id].nome + '</dt><dd>' + v + '</dd>';
+    }).join("");
     return '<div class="hipotese-pop-top"><span class="id">' + id + '</span>' + selo("neu", "Diretriz HAX") +
       '<button type="button" class="hipotese-pop-x" aria-label="Fechar">×</button></div>' +
       '<b class="hipotese-pop-t">' + esc(g.nome) + '</b><p class="hipotese-pop-d">' + esc(g.original) + ' (Amershi et al., 2019)</p>' +
       '<dl><dt>O que pede</dt><dd>' + esc(g.pede) + '</dd><dt>Fase</dt><dd>' + esc(g.fase) + '</dd>' +
-      '<dt>No prompt</dt><dd>“' + esc(L.map(function (l) { return l.t.trim(); }).join(" ").replace(/^G\d+:\s*/, "")) + '”</dd>' +
-      '<dt>Modelo</dt><dd>' + g.modelo + (m ? ", " + esc(m.nome.split(" (")[0]) : "") + '</dd>' +
-      '<dt>No Intermediário</dt><dd>' + (mantida ? "Mantida" : "Retirada") + '</dd></dl>';
+      (L.length ? '<dt>No prompt ' + pr + '</dt><dd>“' + esc(L.map(function (l) { return l.t.trim(); }).join(" ").replace(/^G\d+\s*[:–-]\s*/, "")) + '”</dd>' : "") +
+      '<dt>Modelo</dt><dd>' + g.modelo + (m ? ", " + esc(m.nome.split(" (")[0]) : "") + '</dd>' + situacao + '</dl>';
   }
   var popMod = null, popDono = null, hipCaso = null;
   function fecharModelo(devolverFoco) {
