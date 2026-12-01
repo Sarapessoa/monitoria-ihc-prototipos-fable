@@ -7,28 +7,37 @@ window.EVIDENCIAS = [
     hax: "G17 · oferecer controles globais",
     impacto: "Para a tarefa Decidir, B oferece à monitora uma forma explícita de recusar a sugestão.",
     hipotese: {
-      pergunta: "Por que B mostrou a opção Rejeitar?",
+      pergunta: "Por que o Intermediário mostrou a opção Rejeitar?",
       // 1. O que aconteceu (legendas das telas; conferidas nos recortes de A e B)
+      // enquadres: recortes da tela (x, y, largura, altura em px da imagem de 1672 × 941). Cada card
+      // tem largura proporcional ao seu recorte, para os dois ficarem na mesma escala; a moldura do
+      // Intermediário é larga e baixa porque a faixa de botões é horizontal.
+      enquadres: {
+        A: [[1196, 384, 474, 344]],
+        B: [[679, 650, 959, 168]]
+      },
       resultado: {
         A: "4 botões: 1 laranja e 3 com contorno. Não tem Rejeitar.",
         B: "Os mesmos 4 botões e, à direita, Rejeitar. Acima, a frase “Você pode aceitar, ajustar ou rejeitar”."
       },
-      // 2. O que o prompt pedia: duas instruções iguais em A e B
+      // 2. O que o prompt pedia: duas instruções com texto igual em A e B, e o que cada tela seguiu
+      // telas: "sim" = seguiu; "parte" = seguiu em parte (conferido nos recortes de A e B)
       conflito: [
-        { ids: "M17", nome: "Lista de botões", itens: ["Aceitar recomendação", "Ajustar estratégia", "Solicitar nova análise", "Ver explicação completa"], rejeitar: false, a: [173, 177] },
-        { ids: "M09", nome: "Diretriz G17", itens: ["aceitar", "ajustar", "rejeitar"], rejeitar: true, a: [210, 214] }
+        { ids: "M17", nome: "Lista de botões", itens: ["Aceitar recomendação", "Ajustar estratégia", "Solicitar nova análise", "Ver explicação completa"], a: [173, 177],
+          telas: { A: ["sim", "Mostra os 4 botões."], B: ["sim", "Mostra os 4 botões."] } },
+        { ids: "M09", nome: "Diretriz G17", itens: ["aceitar", "ajustar", "rejeitar"], a: [210, 214],
+          telas: { A: ["parte", "Tem aceitar e ajustar, mas não Rejeitar."], B: ["sim", "Tem aceitar, ajustar e Rejeitar."] } }
       ],
-      conflitoNota: "As duas estão em A e em B, sem mudança. A seguiu só a lista. B seguiu as duas.",
       // 3. O que B tirou do prompt
       cortes: [
         { ids: "M18", nome: "Cores dos botões", oque: "Regra de aparência dos botões.",
           a: "Botão principal laranja; os outros com contorno.", ver: [180, 184],
-          porque: "Em A, a área de decisão tinha um modelo pronto: 1 botão laranja e 3 com contorno.",
-          efeito: "Sem esse modelo, B pode ter tido espaço para montar a área de outro jeito, incluindo Rejeitar." },
+          porque: "No Baseline, a área de decisão tinha um modelo pronto: 1 botão laranja e 3 com contorno.",
+          efeito: "Sem esse modelo, o Intermediário pode ter tido espaço para montar a área de outro jeito, incluindo Rejeitar." },
         { ids: "M13", nome: "Pergunta de feedback", oque: "Caixa “Essa recomendação foi útil?”, com os botões Sim e Precisa melhorar.",
           a: "Logo depois da área de decisão.", ver: [191, 197],
-          porque: "Em A, o prompt pedia dois grupos de botões, um seguido do outro.",
-          efeito: "Em B, sobra só o grupo da decisão. O pedido de Rejeitar não divide a atenção com outros botões." },
+          porque: "No Baseline, o prompt pedia dois grupos de botões, um seguido do outro.",
+          efeito: "No Intermediário, sobra só o grupo da decisão. O pedido de Rejeitar não divide a atenção com outros botões." },
         { ids: "M12", nome: "Diretrizes G3 e G4", oque: "Duas regras gerais: mostrar a IA na hora certa e só o que for relevante.",
           a: "Na lista de diretrizes, antes da G17.", ver: [204, 206],
           porque: "A lista de diretrizes fica mais curta.",
@@ -39,8 +48,12 @@ window.EVIDENCIAS = [
           efeito: "Pouca relação com Rejeitar.", fraco: true }
       ],
       // 4. Conclusão
-      conclusao: ["B tirou 3 trechos que ficavam entre a lista de botões e a G17.", "As duas instruções ficaram mais próximas no prompt.", "B incluiu Rejeitar."],
-      limite: "É uma hipótese, não uma prova. Os trechos foram tirados juntos, então não dá para saber qual pesou mais. A IA também pode gerar telas diferentes a partir do mesmo prompt."
+      // {dA} e {dB}: linhas de instrução entre a lista e a G17, calculadas a partir dos prompts.
+      // {Mxx} e {Gx}: etiquetas clicáveis de modelo e de diretriz HAX, com balão explicativo.
+      conclusao: [
+        "A hipótese é que o Intermediário incluiu Rejeitar porque os cortes no prompt deixaram a diretriz {G17}, que traduz o controle humano {M09}, mais próxima da lista de botões {M17} e com menos instruções disputando espaço com ela. No Baseline, havia {dA} linhas de outras instruções entre a lista e a G17; no Intermediário, restaram {dB}. Com as duas quase juntas, a IA pode ter lido a lista e a G17 como partes de um mesmo pedido sobre a área de decisão, e não como instruções separadas. Isso explicaria por que juntou os quatro botões da lista ao Rejeitar pedido pela G17.",
+        "Os trechos retirados apontam na mesma direção. A regra de cores dos botões {M18} fixava um modelo para a área, com um botão laranja e três com contorno, e o Baseline reproduziu exatamente esse modelo; sem ela, o Intermediário ficou livre para organizar as ações de outro jeito. A pergunta de feedback {M13} pedia um segundo grupo de botões logo depois da decisão; ao sair, sobrou um único grupo de ações. E, sem as diretrizes {G3} e {G4}, do modelo de momento e relevância {M12}, a lista de diretrizes ficou mais curta e a {G17} ganhou destaque. Juntas, essas mudanças podem explicar por que o mesmo pedido de rejeitar, deixado de lado no Baseline, apareceu no Intermediário."
+      ]
     },
     cenarios: [
       {

@@ -81,7 +81,7 @@
     TELAS.forEach(function (t) { ABC.forEach(function (c) { out.push({ tipo: "tela", c: c, tela: t[0], anot: eT.anot === "1" && t[0] !== "moldura", src: img(c, t[0], eT.anot === "1"), prot: vivo(c, t[0]) }); }); });
     return out;
   }
-  var GAL = { telas: galTelas, evidencia: function () { return galEvidencia(); }, prob: function () { return listaProb(); }, melh: function () {
+  var GAL = { telas: galTelas, evidencia: function () { return galEvidencia(); }, hipotese: function () { return galEvidencia(hipCaso); }, prob: function () { return listaProb(); }, melh: function () {
     return ["dashboard", "alunos", "relatorios"].map(function (t) { return { tipo: "melh", tela: t, src: "../maximo/" + t + ".png", prot: "../maximo/" + t + ".html" }; });
   } };
 
@@ -336,8 +336,8 @@
       (noPrompt ? "Ver no protótipo" : "Ver no prompt") + '</a><a class="btn" href="#' + aba + '">' +
       (noPrompt ? "Todos os prompts" : "Todas as telas") + '</a></div></div>' + criterioEvidencia(caso);
   }
-  function galEvidencia() {
-    var caso = eT.caso;
+  function galEvidencia(c) {
+    var caso = c || eT.caso;
     return caso.cenarios.map(function (cenario) {
       return { tipo: "tela", c: cenario.id, tela: caso.tela, anot: false,
         src: img(cenario.id, caso.tela, false), prot: vivo(cenario.id, caso.tela) };
@@ -395,18 +395,19 @@
   function hipoteseEvidencia(caso) {
     var h = caso.hipotese;
     if (!h) return "";
+    hipCaso = caso;
     var A = D.prompts[caso.prompt].A, lista = h.conflito[0], g17 = h.conflito[1];
     function faixa(f) { return f[0] === f[1] ? String(f[0]) : f[0] + "–" + f[1]; }
     // trecho do prompt com a numeração de A e de B, no padrão do diff
     function trecho(f) {
-      return '<div class="dl-cod hipotese-cod"><div class="dl-l hipotese-cod-cab" aria-hidden="true"><span class="dl-g">A</span><span class="dl-g">B</span><span class="dl-mk"></span><span class="dl-tx"></span></div>' +
+      return '<div class="dl-cod hipotese-cod"><div class="dl-l hipotese-cod-cab" aria-hidden="true"><span class="dl-g">Baseline</span><span class="dl-g">Intermediário</span><span class="dl-mk"></span><span class="dl-tx"></span></div>' +
         A.slice(f[0] - 1, f[1]).map(function (l, i) {
           var k = l.s === "cut" ? "del" : l.s === "chg" ? "alt" : "ctx";
           return lin(f[0] + i, l.b, k, esc(l.s === "chg" ? l.novo : l.t));
         }).join("") + '</div>';
     }
     function ver(f, rotulo) {
-      return '<details class="hipotese-ver"><summary>' + (rotulo || "Ver no prompt") + '</summary><p class="conta">Linhas ' + faixa(f) + ' do prompt A</p>' + trecho(f) + '</details>';
+      return '<details class="hipotese-ver"><summary>' + (rotulo || "Ver no prompt") + '</summary><p class="conta">Linhas ' + faixa(f) + ' do prompt Baseline</p>' + trecho(f) + '</details>';
     }
     // linhas de instrução (não vazias) entre o fim da lista e o início da G17, em A e em B
     function distancia(c) {
@@ -416,57 +417,73 @@
       return linhasPrompt(caso.prompt, c).filter(function (l) { return l.n > de && l.n < ate && l.texto.trim(); }).length;
     }
     function passo(n, titulo) { return '<h3 class="hipotese-passo"><span aria-hidden="true">' + n + '</span>' + titulo + '</h3>'; }
-    function recorte(cenario) {
-      var r = cenario.recorte, x = r[0], y = r[1], w = r[2], hh = r[3], alvo = cenario.destaque;
-      // recortes largos rolam na horizontal no celular, começando pela direita
-      return '<div class="hipotese-rolagem' + (w / hh > 3 ? " largo" : "") + '"><div class="hipotese-recorte" style="aspect-ratio:' + w + '/' + hh + '"><img src="' + img(cenario.id, caso.tela, false) + '" alt="" style="width:' +
-        (1672 / w * 100) + '%;left:' + (-x / w * 100) + '%;top:' + (-y / hh * 100) + '%">' +
-        (alvo ? '<span class="evidencia-alvo" style="left:' + (alvo[0] / w * 100) + '%;top:' + (alvo[1] / hh * 100) + '%;width:' + (alvo[2] / w * 100) + '%;height:' + (alvo[3] / hh * 100) + '%"></span>' : "") + '</div></div>';
+    // Recortes justos em volta da área analisada, na mesma escala; só a área fica clara, o resto escurece.
+    function enquadre(cenario) {
+      var r = cenario.recorte, d = cenario.destaque, partes = h.enquadres[cenario.id];
+      var maior = Math.max.apply(null, partes.map(function (p) { return p[2]; }));
+      return '<span class="hipotese-enq">' + partes.map(function (p, k) {
+        var x = p[0], y = p[1], W = p[2], H = p[3];
+        function caixa(bx, by, bw, bh, cls) {
+          var x0 = Math.max(bx, x), x1 = Math.min(bx + bw, x + W), y0 = Math.max(by, y), y1 = Math.min(by + bh, y + H);
+          if (x1 <= x0 || y1 <= y0) return "";
+          return '<span class="' + cls + '" style="left:' + ((x0 - x) / W * 100) + '%;top:' + ((y0 - y) / H * 100) + '%;width:' + ((x1 - x0) / W * 100) + '%;height:' + ((y1 - y0) / H * 100) + '%"></span>';
+        }
+        return (k ? '<span class="hipotese-continua">continuação da mesma faixa</span>' : "") +
+          '<span class="hipotese-parte' + (W / H > 3 ? " larga" : "") + '" style="width:' + (W / maior * 100) + '%;aspect-ratio:' + W + '/' + H + '"><img src="' + img(cenario.id, caso.tela, false) + '" alt="" style="width:' +
+          (1672 / W * 100) + '%;left:' + (-x / W * 100) + '%;top:' + (-y / H * 100) + '%">' +
+          caixa(r[0], r[1], r[2], r[3], "hipotese-foco") + (d ? caixa(r[0] + d[0], r[1] + d[1], d[2], d[3], "hipotese-foco-item") : "") + '</span>';
+      }).join("") + '</span>';
     }
     var dA = distancia("A"), dB = distancia("B"), tela = NT[caso.tela], pr = caso.prompt;
-    // moldura comum: barra superior que diz se o conteúdo é uma tela gerada ou um prompt
-    function moldura(tipo, rotulo, corpo) {
-      return '<div class="hipotese-moldura ' + tipo + '"><div class="hipotese-barra"><span class="hipotese-pontos" aria-hidden="true"><i></i><i></i><i></i></span><span>' + rotulo + '</span></div>' + corpo + '</div>';
-    }
 
     return '<section class="bloco hipotese" aria-labelledby="titulo-hipotese">' +
       '<span class="eyebrow">Hipótese</span><h2 id="titulo-hipotese">' + esc(h.pergunta) + '</h2>' +
 
       passo(1, "O que aconteceu na tela " + tela) +
-      '<div class="hipotese-telas">' + caso.cenarios.map(function (c) {
-        return '<figure class="painel hipotese-tela"><figcaption><span class="cen-top">' + nomeCenario(c) + '</span><p>' + esc(h.resultado[c.id]) + '</p></figcaption>' +
-          moldura("tela", "Tela " + tela + " gerada por " + c.id + ", área Decisão da Monitoria", recorte(c)) + '</figure>';
+      '<div class="hipotese-telas">' + caso.cenarios.map(function (c, i) {
+        var larg = h.enquadres[c.id].reduce(function (m, p) { return Math.max(m, p[2]); }, 0);
+        return '<figure class="painel hipotese-tela" style="flex-grow:' + larg + '"><figcaption><b class="hipotese-cen">' + CEN[c.id].nome + '</b><p>' + esc(h.resultado[c.id]) + '</p></figcaption>' +
+          '<button type="button" class="hipotese-moldura tela" data-gal="hipotese" data-i="' + i + '" aria-label="Ampliar a tela ' + tela + ' do ' + CEN[c.id].nome + '">' +
+          '<span class="hipotese-barra"><span class="hipotese-pontos" aria-hidden="true"><i></i><i></i><i></i></span><span class="hipotese-barra-t">Tela ' + tela + '</span><span class="hipotese-ampliar" aria-hidden="true">Ampliar</span></span>' +
+          enquadre(c) + '</button></figure>';
       }).join("") + '</div><p class="hipotese-fonte"><a href="' + referenciaEvidencia(caso, "telas") + '">Ver as telas inteiras →</a></p>' +
 
-      passo(2, "O que o prompt " + pr + " (" + tela + ") pedia") +
-      '<div class="hipotese-conflito">' + h.conflito.map(function (r) {
-        var bL = [A[r.a[0] - 1].b, A[r.a[1] - 1].b];
-        return '<article class="painel hipotese-instrucao">' + moldura("prompt", pr + " (" + tela + "), igual em A e B",
-          '<div class="hipotese-instrucao-corpo"><div class="hipotese-instrucao-top"><h4>' + esc(r.nome) + '</h4><span class="ids">' + modelos(r.ids) + '</span></div>' +
-          '<ul class="hipotese-itens">' + r.itens.map(function (it) {
-            return '<li' + (/^rejeitar$/i.test(it) ? ' class="sim"' : "") + '>' + esc(it) + '</li>';
-          }).join("") + '</ul>' +
-          '<p class="hipotese-veredito ' + (r.rejeitar ? "sim" : "nao") + '">' + (r.rejeitar ? "Cita Rejeitar" : "Não cita Rejeitar") + '</p>' +
-          '<p class="hipotese-onde">Linhas ' + faixa(r.a) + ' em A; ' + faixa(bL) + ' em B</p>' + ver(r.a) + '</div>') + '</article>';
-      }).join("") + '</div><p class="hipotese-chave">' + esc(h.conflitoNota) + '</p>' +
+      passo(2, "O que existe nos prompts Baseline e Intermediário") +
+      '<div class="painel hipotese-tabela hipotese-pedido">' + (
+        '<div role="table" aria-label="Instruções do prompt ' + pr + ' e o que cada tela seguiu">' +
+        '<div class="hipotese-linha hipotese-cab" role="row"><span role="columnheader">Instrução no prompt</span><span role="columnheader">O que pede</span><span role="columnheader">Tela do Baseline</span><span role="columnheader">Tela do Intermediário</span></div>' +
+        h.conflito.map(function (r) {
+          function seguiu(c) {
+            var t = r.telas[c];
+            return '<div role="cell" class="hipotese-seguiu"><span class="hipotese-rot">Tela do ' + CEN[c].nome + '</span><span class="hipotese-status ' + t[0] + '">' +
+              (t[0] === "sim" ? "Seguiu" : "Seguiu em parte") + '</span><p>' + esc(t[1]) + '</p></div>';
+          }
+          return '<div class="hipotese-linha" role="row">' +
+            '<div role="cell" class="hipotese-oque"><div class="hipotese-nome"><b>' + esc(r.nome) + '</b><span class="ids">' + modelos(r.ids) + '</span></div>' + ver(r.a, "Ver o trecho") + '</div>' +
+            '<div role="cell" class="hipotese-pede"><span class="hipotese-rot">O que pede</span><ul class="hipotese-itens">' + r.itens.map(function (it) {
+              return '<li>' + esc(it) + '</li>';
+            }).join("") + '</ul></div>' +
+            seguiu("A") + seguiu("B") + '</div>';
+        }).join("") + '</div>') + '</div>' +
 
-      passo(3, "O que estava no prompt A e foi retirado em B") +
-      '<div class="painel hipotese-tabela" role="table" aria-label="Trechos retirados em B">' +
-      '<div class="hipotese-linha hipotese-cab" role="row"><span role="columnheader">O que é</span><span role="columnheader">Em A</span><span role="columnheader">Em B</span><span role="columnheader">Por que pode ter influenciado</span></div>' +
+      passo(3, "O que existe só no prompt Baseline") +
+      '<div class="painel hipotese-tabela" role="table" aria-label="Trechos retirados no Intermediário">' +
+      '<div class="hipotese-linha hipotese-cab" role="row"><span role="columnheader">O que é</span><span role="columnheader">No Baseline</span><span role="columnheader">No Intermediário</span><span role="columnheader">Por que pode ter influenciado</span></div>' +
       h.cortes.map(function (r) {
         return '<div class="hipotese-linha' + (r.fraco ? " fraco" : "") + '" role="row">' +
-          '<div role="cell" class="hipotese-oque"><div class="hipotese-nome"><b>' + esc(r.nome) + '</b><span class="ids">' + modelos(r.ids) + '</span></div><p>' + esc(r.oque) + '</p>' + ver(r.ver, "Ver o trecho em A") + '</div>' +
-          '<div role="cell" class="hipotese-a"><span class="hipotese-rot">Em A</span><span class="hipotese-tem">Tem</span><p>' + esc(r.a) + '</p></div>' +
-          '<div role="cell" class="hipotese-b"><span class="hipotese-rot">Em B</span><span class="hipotese-naotem">Não tem</span></div>' +
+          '<div role="cell" class="hipotese-oque"><div class="hipotese-nome"><b>' + esc(r.nome) + '</b><span class="ids">' + modelos(r.ids) + '</span></div><p>' + esc(r.oque) + '</p>' + ver(r.ver, "Ver o trecho no Baseline") + '</div>' +
+          '<div role="cell" class="hipotese-a"><span class="hipotese-rot">No Baseline</span><span class="hipotese-tem">Tem</span><p>' + esc(r.a) + '</p></div>' +
+          '<div role="cell" class="hipotese-b"><span class="hipotese-rot">No Intermediário</span><span class="hipotese-naotem">Não tem</span></div>' +
           '<div role="cell" class="hipotese-porque"><span class="hipotese-rot">Por que pode ter influenciado</span><p><b>Por quê:</b> ' + esc(r.porque) + '</p><p><b>Consequência:</b> ' + esc(r.efeito) + '</p></div>' +
           '</div>';
       }).join("") + '</div>' +
 
       passo(4, "Conclusão") +
-      '<div class="painel hipotese-conclusao"><ol class="hipotese-cadeia">' + h.conclusao.map(function (t, i) {
-        var extra = i === 1 ? '<span class="hipotese-dist"><b>' + dA + '</b> linhas entre elas em A <span aria-hidden="true">→</span> <b>' + dB + '</b> em B</span>' : "";
-        return '<li><span>' + esc(t) + '</span>' + extra + '</li>';
-      }).join("") + '</ol><p class="hipotese-limite"><b>Atenção:</b> ' + esc(h.limite) + ' Todos os cortes estão em <a href="#prompts/P1">P1</a> e <a href="#prompts/P0">P0</a>.</p></div>' +
+      '<div class="painel hipotese-conclusao">' + h.conclusao.map(function (t) {
+        // {dA}/{dB}: distâncias calculadas; {M..}/{G..}: etiquetas clicáveis de modelo e de diretriz
+        return '<p>' + esc(t).replace("{dA}", '<b class="hipotese-dist">' + dA + '</b>').replace("{dB}", '<b class="hipotese-dist">' + dB + '</b>')
+          .replace(/\{(M\d\d)\}/g, function (_, id) { return modelos(id); }).replace(/\{(G\d+)\}/g, function (_, id) { return diretrizes(id); }) + '</p>';
+      }).join("") + '</div>' +
       '</section>';
   }
   // Etiquetas de modelo que abrem um balão com o resumo da especificação, sem sair da página.
@@ -476,7 +493,33 @@
       return '<button type="button" class="id hipotese-mod" data-modelo="' + id + '" aria-expanded="false" aria-haspopup="dialog" aria-label="O que é o modelo ' + id + '">' + id + '</button>';
     }).join(" ");
   }
-  var popMod = null, popDono = null;
+  // Diretrizes de interação humano–IA (HAX) citadas na hipótese. Nomes e fases conforme Amershi et al. (2019);
+  // "linhas" aponta o trecho do prompt P1 do Baseline, usado para mostrar o texto e se foi mantido no Intermediário.
+  var DIRETRIZES = {
+    G3: { nome: "Agir no momento certo, de acordo com o contexto", original: "Time services based on context", fase: "Durante a interação",
+      pede: "Agir ou interromper conforme a tarefa e o ambiente em que o usuário está.", modelo: "M12", linhas: [204, 204] },
+    G4: { nome: "Mostrar informações relevantes ao contexto", original: "Show contextually relevant information", fase: "Durante a interação",
+      pede: "Mostrar informações que importam para a tarefa e o ambiente atuais do usuário.", modelo: "M12", linhas: [206, 206] },
+    G17: { nome: "Oferecer controles globais", original: "Provide global controls", fase: "Com o tempo",
+      pede: "Permitir que o usuário controle, de forma geral, o que a IA faz e como ela se comporta.", modelo: "M09", linhas: [210, 214] }
+  };
+  function diretrizes(txt) {
+    return (String(txt).match(/\bG\d+\b/g) || []).map(function (id) {
+      return '<button type="button" class="id hipotese-mod hipotese-dir" data-diretriz="' + id + '" aria-expanded="false" aria-haspopup="dialog" aria-label="O que é a diretriz ' + id + '">' + id + '</button>';
+    }).join(" ");
+  }
+  function conteudoDiretriz(id) {
+    var g = DIRETRIZES[id], L = D.prompts.P1.A.slice(g.linhas[0] - 1, g.linhas[1]).filter(function (l) { return l.t.trim(); });
+    var mantida = L.every(function (l) { return l.s !== "cut"; }), m = D.modelos.filter(function (x) { return x.id === g.modelo; })[0];
+    return '<div class="hipotese-pop-top"><span class="id">' + id + '</span>' + selo("neu", "Diretriz HAX") +
+      '<button type="button" class="hipotese-pop-x" aria-label="Fechar">×</button></div>' +
+      '<b class="hipotese-pop-t">' + esc(g.nome) + '</b><p class="hipotese-pop-d">' + esc(g.original) + ' (Amershi et al., 2019)</p>' +
+      '<dl><dt>O que pede</dt><dd>' + esc(g.pede) + '</dd><dt>Fase</dt><dd>' + esc(g.fase) + '</dd>' +
+      '<dt>No prompt</dt><dd>“' + esc(L.map(function (l) { return l.t.trim(); }).join(" ").replace(/^G\d+:\s*/, "")) + '”</dd>' +
+      '<dt>Modelo</dt><dd>' + g.modelo + (m ? ", " + esc(m.nome.split(" (")[0]) : "") + '</dd>' +
+      '<dt>No Intermediário</dt><dd>' + (mantida ? "Mantida" : "Retirada") + '</dd></dl>';
+  }
+  var popMod = null, popDono = null, hipCaso = null;
   function fecharModelo(devolverFoco) {
     if (!popMod || popMod.hidden) return;
     popMod.hidden = true;
@@ -484,13 +527,16 @@
     popDono = null;
   }
   function abrirModelo(btn) {
+    var dir = btn.getAttribute("data-diretriz");
     var m = D.modelos.filter(function (x) { return x.id === btn.getAttribute("data-modelo"); })[0];
-    if (!m) return;
+    if (!m && !DIRETRIZES[dir]) return;
     if (!popMod) {
       popMod = document.createElement("div");
       popMod.className = "hipotese-pop"; popMod.setAttribute("role", "dialog"); popMod.hidden = true;
       document.body.appendChild(popMod);
     }
+    if (dir) { popMod.setAttribute("aria-label", "Diretriz " + dir); popMod.innerHTML = conteudoDiretriz(dir); }
+    else {
     var p = m.nome.indexOf(" ("), titulo = p > 0 ? m.nome.slice(0, p) : m.nome, detalhe = p > 0 ? m.nome.slice(p + 2).replace(/\)$/, "") : "";
     popMod.setAttribute("aria-label", "Modelo " + m.id);
     popMod.innerHTML = '<div class="hipotese-pop-top"><span class="id">' + m.id + '</span>' + selo("neu", m.importancia) +
@@ -499,6 +545,7 @@
       '<dl><dt>Para que serve</dt><dd>' + esc(m.finalidade) + '</dd><dt>Contribui para</dt><dd>' + esc(m.contribuicao) + '</dd>' +
       '<dt>Plano de Garrett</dt><dd>' + esc(m.plano) + '</dd></dl>' +
       '<a href="#especificacoes/' + m.id + '">Ver especificação completa →</a>';
+    }
     if (popDono) popDono.setAttribute("aria-expanded", "false");
     popDono = btn; btn.setAttribute("aria-expanded", "true");
     popMod.hidden = false;

@@ -341,29 +341,34 @@ td.det { background: #fafbfc; padding: 20px 24px; }
 .hipotese-passo { display: flex; align-items: center; gap: 10px; margin: 32px 0 12px; font-size: 16px; font-weight: 600; }
 .hipotese-passo > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--marca); color: #fff; font-size: 12.5px; }
 
-/* 1. telas */
-.hipotese-telas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; align-items: start; }
-.hipotese-tela { margin: 0; padding: 14px 16px 16px; min-width: 0; }
-.hipotese-tela figcaption { margin-bottom: 10px; }
-.hipotese-tela .cen-top { font-weight: 600; }
+/* 1. telas: dois cards com moldura de computador e recorte 4:3; só a área analisada fica clara */
+.hipotese-telas { display: flex; gap: 12px; align-items: flex-start; }
+.hipotese-tela { display: flex; flex-direction: column; gap: 14px; flex: 1 1 0; margin: 0; padding: 16px 18px 18px; min-width: 0; }
+.hipotese-tela figcaption { margin: 0; }
 .hipotese-tela figcaption p { margin: 6px 0 0; color: var(--sub); }
-.hipotese-recorte { position: relative; overflow: hidden; border-radius: 8px; outline: 1px solid var(--linha); background: var(--bg); }
-.hipotese-recorte img { position: absolute; display: block; height: auto; max-width: none; }
-
-/* moldura: diz se o conteúdo é tela gerada ou prompt */
-.hipotese-moldura.tela { border: 1px solid #d5dde1; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(15, 26, 31, .06); }
+.hipotese-moldura.tela { display: block; width: 100%; padding: 0; border: 1px solid #c9d3d8; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(15, 26, 31, .06); font: inherit; text-align: left; cursor: zoom-in; }
+.hipotese-moldura.tela:hover { border-color: var(--marca-2); }
 .hipotese-barra { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 12px; background: #e9eef1; border-bottom: 1px solid #d5dde1; color: var(--sub); font-size: 12px; font-weight: 500; }
-.hipotese-moldura.prompt .hipotese-barra { background: #fafbfc; border-bottom-color: var(--linha); font-family: var(--mono); font-size: 11.5px; font-weight: 400; }
 .hipotese-pontos { display: inline-flex; gap: 5px; flex: none; }
 .hipotese-pontos i { width: 8px; height: 8px; border-radius: 50%; background: #c3ccd1; }
-.hipotese-moldura.prompt .hipotese-pontos { display: none; }
-.hipotese-moldura.prompt .hipotese-barra::before { content: "Prompt"; flex: none; padding: 1px 7px; border-radius: 6px; background: var(--marca-f); color: var(--marca); font-family: var(--fonte); font-size: 11px; font-weight: 600; }
-.hipotese-moldura.tela .hipotese-recorte { border-radius: 0; outline: 0; }
+.hipotese-ampliar { margin-left: auto; color: var(--marca-2); }
+.hipotese-barra-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hipotese-enq { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 0 0; background: #11181c; }
+.hipotese-parte { position: relative; display: block; overflow: hidden; }
+.hipotese-continua { display: flex; align-items: center; gap: 8px; align-self: stretch; padding: 0 12px; color: #c4ced3; font-size: 11.5px; }
+.hipotese-continua::before { content: "↓"; }
+.hipotese-continua::after { content: ""; flex: 1; border-top: 1px dashed rgba(255, 255, 255, .3); }
+.hipotese-parte img { position: absolute; display: block; height: auto; max-width: none; }
+.hipotese-foco { position: absolute; border-radius: 4px; box-shadow: 0 0 0 2px #fff, 0 0 0 9999px rgba(6, 10, 12, .8); pointer-events: none; }
+.hipotese-foco-item { position: absolute; border: 2px solid #946100; border-radius: 4px; pointer-events: none; }
 .hipotese-fonte { margin: 10px 0 0; font-size: 13px; }
 
 /* balão do modelo */
 button.hipotese-mod { border: 1px solid #cfd8dd; font: inherit; font-family: var(--mono); font-size: 12px; line-height: 1.35; cursor: pointer; }
 button.hipotese-mod:hover, button.hipotese-mod[aria-expanded="true"] { background: var(--marca-f); color: var(--marca); }
+button.hipotese-dir { border-color: #e2cf9a; background: #fdf8ea; color: #5c4307; }
+button.hipotese-dir:hover, button.hipotese-dir[aria-expanded="true"] { background: #f8ecc8; color: #3f2e05; }
+.hipotese-conclusao button.hipotese-mod { vertical-align: 1px; }
 .hipotese-pop { position: absolute; z-index: 60; width: min(320px, calc(100vw - 24px)); padding: 14px 16px 16px; border-radius: var(--r-in); background: #fff; box-shadow: 0 0 0 1px rgba(15, 26, 31, .08), 0 10px 30px -6px rgba(15, 26, 31, .25); font-size: 13.5px; }
 .hipotese-pop-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .hipotese-pop-x { margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--mudo); font-size: 18px; line-height: 1; cursor: pointer; }
@@ -375,20 +380,14 @@ button.hipotese-mod:hover, button.hipotese-mod[aria-expanded="true"] { backgroun
 .hipotese-pop dd { margin: 0; color: var(--tinta); }
 
 /* 2. as duas instruções */
-.hipotese-conflito { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.hipotese-instrucao { padding: 0; min-width: 0; overflow: hidden; }
-.hipotese-instrucao-corpo { padding: 14px 18px 16px; }
-.hipotese-onde { margin: 10px 0 0; color: var(--mudo); font-size: 12.5px; }
-.hipotese-instrucao-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.hipotese-instrucao h4 { margin: 0; font-size: 15px; }
-.hipotese-itens { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.hipotese-itens { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .hipotese-itens li { padding: 3px 10px; border: 1px solid var(--linha); border-radius: 8px; background: var(--bg); font-size: 13px; }
-.hipotese-itens li.sim { border-color: #e0b84a; background: #fff0b8; color: #312307; font-weight: 600; }
-.hipotese-veredito { margin: 12px 0 0; font-weight: 600; }
-.hipotese-veredito::before { margin-right: 6px; }
-.hipotese-veredito.nao { color: var(--neg); } .hipotese-veredito.nao::before { content: "✕"; }
-.hipotese-veredito.sim { color: var(--pos); } .hipotese-veredito.sim::before { content: "✓"; }
-.hipotese-chave { margin: 12px 0 0; padding: 12px 16px; border-radius: var(--r-in); background: var(--marca-f); color: var(--marca); font-weight: 500; }
+.hipotese-pedido { overflow: hidden; }
+.hipotese-pedido .hipotese-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, .9fr); }
+.hipotese-status { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.hipotese-status.sim { color: var(--pos); } .hipotese-status.sim::before { content: "✓"; }
+.hipotese-status.parte { color: var(--par); } .hipotese-status.parte::before { content: "◐"; }
+.hipotese-pedido .hipotese-oque .hipotese-ver { margin-top: 8px; }
 
 /* detalhe do prompt na própria tela */
 .hipotese-ver { margin-top: 10px; }
@@ -398,11 +397,13 @@ button.hipotese-mod:hover, button.hipotese-mod[aria-expanded="true"] { backgroun
 .hipotese-ver[open] > summary::after { transform: rotate(-135deg); }
 .hipotese-ver > .conta { margin: 8px 0 6px; }
 .hipotese-cod { max-height: none; border: 1px solid var(--linha); border-radius: 10px; padding: 4px 0; background: #fff; }
+.hipotese-cod .dl-l { grid-template-columns: 64px 84px 20px minmax(0, 1fr); }
 .hipotese-cod-cab .dl-g { font-family: var(--fonte); font-weight: 600; font-size: 11px; color: var(--mudo); }
+.hipotese-cen { display: block; font-size: 15px; }
 
 /* 3. tabela do que B tirou */
 .hipotese-tabela { padding: 0; overflow: hidden; }
-.hipotese-linha { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 92px minmax(0, 1.6fr); gap: 20px; padding: 16px 20px; border-top: 1px solid var(--linha); }
+.hipotese-linha { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 124px minmax(0, 1.6fr); gap: 20px; padding: 16px 20px; border-top: 1px solid var(--linha); }
 .hipotese-cab { border-top: 0; padding-top: 12px; padding-bottom: 12px; background: #fafbfc; font-size: 12.5px; font-weight: 500; color: var(--mudo); }
 .hipotese-linha p { margin: 4px 0 0; color: var(--sub); }
 .hipotese-nome { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
@@ -415,32 +416,29 @@ button.hipotese-mod:hover, button.hipotese-mod[aria-expanded="true"] { backgroun
 .hipotese-linha.fraco .hipotese-porque, .hipotese-linha.fraco .hipotese-oque p { color: var(--mudo); }
 
 /* 4. conclusão */
-.hipotese-conclusao { padding: 20px; }
-.hipotese-cadeia { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: hip; }
-.hipotese-cadeia li { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--r-in); background: var(--bg); font-weight: 500; }
-.hipotese-cadeia li + li::before { content: "→"; position: absolute; left: -6px; top: 50%; transform: translate(-50%, -50%); color: var(--mudo); font-size: 16px; font-weight: 400; }
-.hipotese-cadeia li:last-child { background: var(--pos-f); color: var(--pos); font-weight: 600; }
-.hipotese-dist { color: var(--sub); font-weight: 400; font-size: 13px; }
-.hipotese-dist b { color: var(--tinta); font-size: 15px; }
-.hipotese-limite { margin: 14px 0 0; color: var(--mudo); font-size: 13.5px; }
-.hipotese-limite b { color: var(--sub); }
+.hipotese-conclusao { padding: 20px 24px; }
+.hipotese-conclusao p { margin: 0 0 12px; color: var(--tinta); font-size: 14.5px; line-height: 1.65; }
+.hipotese-conclusao p:last-child { margin-bottom: 0; }
 
 @media (max-width: 860px) {
-  .hipotese-telas, .hipotese-conflito, .hipotese-cadeia { grid-template-columns: 1fr; }
-  .hipotese-tela:first-child .hipotese-recorte { max-width: 340px; }
-  .hipotese-cadeia li + li::before { content: "↓"; left: 50%; top: -6px; }
+  .hipotese-telas { flex-direction: column; align-items: stretch; }
+  .hipotese-tela { flex-grow: 0 !important; padding: 14px 16px 16px; }
   .hipotese-cab { display: none; }
   .hipotese-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; padding: 16px; }
   .hipotese-linha:nth-child(2) { border-top: 0; }
-  .hipotese-oque, .hipotese-porque { grid-column: 1 / -1; }
-  .hipotese-a, .hipotese-b { padding: 10px 12px; border-radius: 10px; background: var(--bg); }
+  .hipotese-oque, .hipotese-porque, .hipotese-pede { grid-column: 1 / -1; }
+  .hipotese-pedido .hipotese-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hipotese-pedido .hipotese-linha:nth-child(2) { border-top: 0; }
+  .hipotese-a, .hipotese-b, .hipotese-seguiu { padding: 10px 12px; border-radius: 10px; background: var(--bg); }
   .hipotese-rot { display: block; margin-bottom: 2px; font-size: 12px; color: var(--mudo); }
   .hipotese-porque .hipotese-rot { display: none; }
 }
 @media (max-width: 640px) {
   .hipotese-conclusao { padding: 16px; }
-  .hipotese-rolagem.largo { overflow-x: auto; direction: rtl; border-radius: 8px; }
-  .hipotese-rolagem.largo > .hipotese-recorte { direction: ltr; min-width: 620px; }
+  /* recorte largo: rola na horizontal começando pela direita, onde está o Rejeitar */
+  .hipotese-enq { overflow-x: auto; direction: rtl; }
+  .hipotese-parte { direction: ltr; flex: none; }
+  .hipotese-parte.larga { min-width: 640px; }
 }
 
 /* diff dos prompts (padrão de revisão de código) */
