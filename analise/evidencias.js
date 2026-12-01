@@ -6,6 +6,42 @@ window.EVIDENCIAS = [
     heuristica: "Controle e liberdade do usuário",
     hax: "G17 · oferecer controles globais",
     impacto: "Para a tarefa Decidir, B oferece à monitora uma forma explícita de recusar a sugestão.",
+    hipotese: {
+      pergunta: "Por que B mostrou a opção Rejeitar?",
+      // 1. O que aconteceu (legendas das telas; conferidas nos recortes de A e B)
+      resultado: {
+        A: "4 botões: 1 laranja e 3 com contorno. Não tem Rejeitar.",
+        B: "Os mesmos 4 botões e, à direita, Rejeitar. Acima, a frase “Você pode aceitar, ajustar ou rejeitar”."
+      },
+      // 2. O que o prompt pedia: duas instruções iguais em A e B
+      conflito: [
+        { ids: "M17", nome: "Lista de botões", itens: ["Aceitar recomendação", "Ajustar estratégia", "Solicitar nova análise", "Ver explicação completa"], rejeitar: false, a: [173, 177] },
+        { ids: "M09", nome: "Diretriz G17", itens: ["aceitar", "ajustar", "rejeitar"], rejeitar: true, a: [210, 214] }
+      ],
+      conflitoNota: "As duas estão em A e em B, sem mudança. A seguiu só a lista. B seguiu as duas.",
+      // 3. O que B tirou do prompt
+      cortes: [
+        { ids: "M18", nome: "Cores dos botões", oque: "Regra de aparência dos botões.",
+          a: "Botão principal laranja; os outros com contorno.", ver: [180, 184],
+          porque: "Em A, a área de decisão tinha um modelo pronto: 1 botão laranja e 3 com contorno.",
+          efeito: "Sem esse modelo, B pode ter tido espaço para montar a área de outro jeito, incluindo Rejeitar." },
+        { ids: "M13", nome: "Pergunta de feedback", oque: "Caixa “Essa recomendação foi útil?”, com os botões Sim e Precisa melhorar.",
+          a: "Logo depois da área de decisão.", ver: [191, 197],
+          porque: "Em A, o prompt pedia dois grupos de botões, um seguido do outro.",
+          efeito: "Em B, sobra só o grupo da decisão. O pedido de Rejeitar não divide a atenção com outros botões." },
+        { ids: "M12", nome: "Diretrizes G3 e G4", oque: "Duas regras gerais: mostrar a IA na hora certa e só o que for relevante.",
+          a: "Na lista de diretrizes, antes da G17.", ver: [204, 206],
+          porque: "A lista de diretrizes fica mais curta.",
+          efeito: "A G17, que pede Rejeitar, fica mais à vista." },
+        { ids: "M19 M20 M21", nome: "Visual e marca", oque: "Cores, logotipo e estilo geral das telas.",
+          a: "No P1 e na moldura (P0).", ver: [216, 225],
+          porque: "Tratam da aparência, não de quais botões existem.",
+          efeito: "Pouca relação com Rejeitar.", fraco: true }
+      ],
+      // 4. Conclusão
+      conclusao: ["B tirou 3 trechos que ficavam entre a lista de botões e a G17.", "As duas instruções ficaram mais próximas no prompt.", "B incluiu Rejeitar."],
+      limite: "É uma hipótese, não uma prova. Os trechos foram tirados juntos, então não dá para saber qual pesou mais. A IA também pode gerar telas diferentes a partir do mesmo prompt."
+    },
     cenarios: [
       {
         id: "A", estado: "ruim",

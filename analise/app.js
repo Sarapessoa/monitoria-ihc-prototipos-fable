@@ -392,6 +392,132 @@
     }
     return P[cenario].map(function (l, i) { return { n: i + 1, texto: l.t }; });
   }
+  function hipoteseEvidencia(caso) {
+    var h = caso.hipotese;
+    if (!h) return "";
+    var A = D.prompts[caso.prompt].A, lista = h.conflito[0], g17 = h.conflito[1];
+    function faixa(f) { return f[0] === f[1] ? String(f[0]) : f[0] + "–" + f[1]; }
+    // trecho do prompt com a numeração de A e de B, no padrão do diff
+    function trecho(f) {
+      return '<div class="dl-cod hipotese-cod"><div class="dl-l hipotese-cod-cab" aria-hidden="true"><span class="dl-g">A</span><span class="dl-g">B</span><span class="dl-mk"></span><span class="dl-tx"></span></div>' +
+        A.slice(f[0] - 1, f[1]).map(function (l, i) {
+          var k = l.s === "cut" ? "del" : l.s === "chg" ? "alt" : "ctx";
+          return lin(f[0] + i, l.b, k, esc(l.s === "chg" ? l.novo : l.t));
+        }).join("") + '</div>';
+    }
+    function ver(f, rotulo) {
+      return '<details class="hipotese-ver"><summary>' + (rotulo || "Ver no prompt") + '</summary><p class="conta">Linhas ' + faixa(f) + ' do prompt A</p>' + trecho(f) + '</details>';
+    }
+    // linhas de instrução (não vazias) entre o fim da lista e o início da G17, em A e em B
+    function distancia(c) {
+      var de, ate;
+      if (c === "A") { de = lista.a[1]; ate = g17.a[0]; }
+      else { de = A[lista.a[1] - 1].b; ate = A[g17.a[0] - 1].b; }
+      return linhasPrompt(caso.prompt, c).filter(function (l) { return l.n > de && l.n < ate && l.texto.trim(); }).length;
+    }
+    function passo(n, titulo) { return '<h3 class="hipotese-passo"><span aria-hidden="true">' + n + '</span>' + titulo + '</h3>'; }
+    function recorte(cenario) {
+      var r = cenario.recorte, x = r[0], y = r[1], w = r[2], hh = r[3], alvo = cenario.destaque;
+      // recortes largos rolam na horizontal no celular, começando pela direita
+      return '<div class="hipotese-rolagem' + (w / hh > 3 ? " largo" : "") + '"><div class="hipotese-recorte" style="aspect-ratio:' + w + '/' + hh + '"><img src="' + img(cenario.id, caso.tela, false) + '" alt="" style="width:' +
+        (1672 / w * 100) + '%;left:' + (-x / w * 100) + '%;top:' + (-y / hh * 100) + '%">' +
+        (alvo ? '<span class="evidencia-alvo" style="left:' + (alvo[0] / w * 100) + '%;top:' + (alvo[1] / hh * 100) + '%;width:' + (alvo[2] / w * 100) + '%;height:' + (alvo[3] / hh * 100) + '%"></span>' : "") + '</div></div>';
+    }
+    var dA = distancia("A"), dB = distancia("B"), tela = NT[caso.tela], pr = caso.prompt;
+    // moldura comum: barra superior que diz se o conteúdo é uma tela gerada ou um prompt
+    function moldura(tipo, rotulo, corpo) {
+      return '<div class="hipotese-moldura ' + tipo + '"><div class="hipotese-barra"><span class="hipotese-pontos" aria-hidden="true"><i></i><i></i><i></i></span><span>' + rotulo + '</span></div>' + corpo + '</div>';
+    }
+
+    return '<section class="bloco hipotese" aria-labelledby="titulo-hipotese">' +
+      '<span class="eyebrow">Hipótese</span><h2 id="titulo-hipotese">' + esc(h.pergunta) + '</h2>' +
+
+      passo(1, "O que aconteceu na tela " + tela) +
+      '<div class="hipotese-telas">' + caso.cenarios.map(function (c) {
+        return '<figure class="painel hipotese-tela"><figcaption><span class="cen-top">' + nomeCenario(c) + '</span><p>' + esc(h.resultado[c.id]) + '</p></figcaption>' +
+          moldura("tela", "Tela " + tela + " gerada por " + c.id + ", área Decisão da Monitoria", recorte(c)) + '</figure>';
+      }).join("") + '</div><p class="hipotese-fonte"><a href="' + referenciaEvidencia(caso, "telas") + '">Ver as telas inteiras →</a></p>' +
+
+      passo(2, "O que o prompt " + pr + " (" + tela + ") pedia") +
+      '<div class="hipotese-conflito">' + h.conflito.map(function (r) {
+        var bL = [A[r.a[0] - 1].b, A[r.a[1] - 1].b];
+        return '<article class="painel hipotese-instrucao">' + moldura("prompt", pr + " (" + tela + "), igual em A e B",
+          '<div class="hipotese-instrucao-corpo"><div class="hipotese-instrucao-top"><h4>' + esc(r.nome) + '</h4><span class="ids">' + modelos(r.ids) + '</span></div>' +
+          '<ul class="hipotese-itens">' + r.itens.map(function (it) {
+            return '<li' + (/^rejeitar$/i.test(it) ? ' class="sim"' : "") + '>' + esc(it) + '</li>';
+          }).join("") + '</ul>' +
+          '<p class="hipotese-veredito ' + (r.rejeitar ? "sim" : "nao") + '">' + (r.rejeitar ? "Cita Rejeitar" : "Não cita Rejeitar") + '</p>' +
+          '<p class="hipotese-onde">Linhas ' + faixa(r.a) + ' em A; ' + faixa(bL) + ' em B</p>' + ver(r.a) + '</div>') + '</article>';
+      }).join("") + '</div><p class="hipotese-chave">' + esc(h.conflitoNota) + '</p>' +
+
+      passo(3, "O que estava no prompt A e foi retirado em B") +
+      '<div class="painel hipotese-tabela" role="table" aria-label="Trechos retirados em B">' +
+      '<div class="hipotese-linha hipotese-cab" role="row"><span role="columnheader">O que é</span><span role="columnheader">Em A</span><span role="columnheader">Em B</span><span role="columnheader">Por que pode ter influenciado</span></div>' +
+      h.cortes.map(function (r) {
+        return '<div class="hipotese-linha' + (r.fraco ? " fraco" : "") + '" role="row">' +
+          '<div role="cell" class="hipotese-oque"><div class="hipotese-nome"><b>' + esc(r.nome) + '</b><span class="ids">' + modelos(r.ids) + '</span></div><p>' + esc(r.oque) + '</p>' + ver(r.ver, "Ver o trecho em A") + '</div>' +
+          '<div role="cell" class="hipotese-a"><span class="hipotese-rot">Em A</span><span class="hipotese-tem">Tem</span><p>' + esc(r.a) + '</p></div>' +
+          '<div role="cell" class="hipotese-b"><span class="hipotese-rot">Em B</span><span class="hipotese-naotem">Não tem</span></div>' +
+          '<div role="cell" class="hipotese-porque"><span class="hipotese-rot">Por que pode ter influenciado</span><p><b>Por quê:</b> ' + esc(r.porque) + '</p><p><b>Consequência:</b> ' + esc(r.efeito) + '</p></div>' +
+          '</div>';
+      }).join("") + '</div>' +
+
+      passo(4, "Conclusão") +
+      '<div class="painel hipotese-conclusao"><ol class="hipotese-cadeia">' + h.conclusao.map(function (t, i) {
+        var extra = i === 1 ? '<span class="hipotese-dist"><b>' + dA + '</b> linhas entre elas em A <span aria-hidden="true">→</span> <b>' + dB + '</b> em B</span>' : "";
+        return '<li><span>' + esc(t) + '</span>' + extra + '</li>';
+      }).join("") + '</ol><p class="hipotese-limite"><b>Atenção:</b> ' + esc(h.limite) + ' Todos os cortes estão em <a href="#prompts/P1">P1</a> e <a href="#prompts/P0">P0</a>.</p></div>' +
+      '</section>';
+  }
+  // Etiquetas de modelo que abrem um balão com o resumo da especificação, sem sair da página.
+  function modelos(txt) {
+    var ids = String(txt).match(/\bM\d\d\b/g) || [];
+    return ids.map(function (id) {
+      return '<button type="button" class="id hipotese-mod" data-modelo="' + id + '" aria-expanded="false" aria-haspopup="dialog" aria-label="O que é o modelo ' + id + '">' + id + '</button>';
+    }).join(" ");
+  }
+  var popMod = null, popDono = null;
+  function fecharModelo(devolverFoco) {
+    if (!popMod || popMod.hidden) return;
+    popMod.hidden = true;
+    if (popDono) { popDono.setAttribute("aria-expanded", "false"); if (devolverFoco) popDono.focus(); }
+    popDono = null;
+  }
+  function abrirModelo(btn) {
+    var m = D.modelos.filter(function (x) { return x.id === btn.getAttribute("data-modelo"); })[0];
+    if (!m) return;
+    if (!popMod) {
+      popMod = document.createElement("div");
+      popMod.className = "hipotese-pop"; popMod.setAttribute("role", "dialog"); popMod.hidden = true;
+      document.body.appendChild(popMod);
+    }
+    var p = m.nome.indexOf(" ("), titulo = p > 0 ? m.nome.slice(0, p) : m.nome, detalhe = p > 0 ? m.nome.slice(p + 2).replace(/\)$/, "") : "";
+    popMod.setAttribute("aria-label", "Modelo " + m.id);
+    popMod.innerHTML = '<div class="hipotese-pop-top"><span class="id">' + m.id + '</span>' + selo("neu", m.importancia) +
+      '<button type="button" class="hipotese-pop-x" aria-label="Fechar">×</button></div>' +
+      '<b class="hipotese-pop-t">' + esc(titulo) + '</b>' + (detalhe ? '<p class="hipotese-pop-d">' + esc(detalhe) + '</p>' : "") +
+      '<dl><dt>Para que serve</dt><dd>' + esc(m.finalidade) + '</dd><dt>Contribui para</dt><dd>' + esc(m.contribuicao) + '</dd>' +
+      '<dt>Plano de Garrett</dt><dd>' + esc(m.plano) + '</dd></dl>' +
+      '<a href="#especificacoes/' + m.id + '">Ver especificação completa →</a>';
+    if (popDono) popDono.setAttribute("aria-expanded", "false");
+    popDono = btn; btn.setAttribute("aria-expanded", "true");
+    popMod.hidden = false;
+    var r = btn.getBoundingClientRect(), w = popMod.offsetWidth, hh = popMod.offsetHeight;
+    var x = Math.min(Math.max(12, r.left), document.documentElement.clientWidth - w - 12);
+    var y = r.bottom + 8 + hh > innerHeight && r.top - 8 - hh > 0 ? r.top - 8 - hh : r.bottom + 8;
+    popMod.style.left = (x + scrollX) + "px"; popMod.style.top = (y + scrollY) + "px";
+    popMod.querySelector(".hipotese-pop-x").focus();
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".hipotese-mod");
+    if (b) { if (popDono === b) fecharModelo(false); else abrirModelo(b); return; }
+    if (e.target.closest(".hipotese-pop-x")) { fecharModelo(true); return; }
+    if (popMod && !popMod.contains(e.target)) fecharModelo(false);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") fecharModelo(true); });
+  window.addEventListener("hashchange", function () { fecharModelo(false); });
+  window.addEventListener("resize", function () { fecharModelo(false); });
+
   function rPromptEvidencia(caso) {
     var prefixos = { A: "baseline", B: "B", C: "MIN" };
     $("#sec-prompts").innerHTML = cabEvidencia(caso, "prompts") +
@@ -412,7 +538,7 @@
         return '<article class="painel evidencia-painel"><h2 class="cen-top">' + nomeCenario(cenario) + '</h2>' +
           '<p class="evidencia-nota-prompt">' + esc(cenario.promptNota) + '</p>' + trechos +
           '<a href="' + arquivo + '" target="_blank" rel="noopener">Abrir prompt ' + cenario.id + ' completo ↗</a></article>';
-      }).join("") + '</div>';
+      }).join("") + '</div>' + hipoteseEvidencia(caso);
   }
   // linha de diff: g1/g2 = números, k = ctx | del | add | vazio
   function lin(g1, g2, k, html) {
